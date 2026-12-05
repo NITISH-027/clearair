@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createLogger } from '../server/logger.js';
 import { handleError } from '../server/error-handler.js';
 import { AiError, HttpError, NotFoundError, RateLimitError, UpstreamApiError, UpstreamError, ValidationError } from '../server/errors.js';
+import { parsePort } from '../server/config.js';
 import { findStaticFile, loadStaticFiles, sendStaticFile } from '../server/static.js';
 import { hourLabel, isPlainObject, round1 } from '../shared/util.js';
 import { categoryFor, pm25ToAqi } from '../shared/aqi.js';
@@ -127,4 +128,10 @@ test('small helpers behave on edge input', () => {
   assert.deepEqual([{}, [], null, 'x'].map(isPlainObject), [true, false, false, false]);
   assert.equal(pm25ToAqi(1000), 500);
   assert.equal(categoryFor(999).label, 'Hazardous');
+});
+
+test('parsePort accepts whole ports 1 to 65535 and falls back otherwise', () => {
+  assert.equal(parsePort('3000'), 3000);
+  assert.equal(parsePort('65535'), 65535);
+  for (const bad of [undefined, '', 'abc', '0', '-1', '65536', '80.5']) assert.equal(parsePort(bad), 8080);
 });

@@ -82,6 +82,16 @@ function handleStatic(req, res, { ctx, pathname }) {
 }
 
 /**
+ * GET or HEAD /healthz: liveness for the host platform.
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ */
+function handleHealth(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') throw methodNotAllowed('GET');
+  sendJson(res, { status: 200, body: { ok: true } });
+}
+
+/**
  * Create the request router.
  * @param {RouteContext} ctx
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
@@ -89,7 +99,7 @@ function handleStatic(req, res, { ctx, pathname }) {
 export function createRouter(ctx) {
   return async (req, res) => {
     const { pathname } = new URL(req.url ?? '/', LOCAL_ORIGIN);
-    if (pathname === '/healthz') return sendJson(res, { status: 200, body: { ok: true } });
+    if (pathname === '/healthz') return handleHealth(req, res);
     if (pathname.startsWith('/api/')) return handleApi(req, res, { ctx, pathname });
     return handleStatic(req, res, { ctx, pathname });
   };

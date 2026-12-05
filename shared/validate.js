@@ -6,7 +6,10 @@
 import { CITY_PATTERN, COMMUTE_MODES, COOKING_TYPES, HOME, LIMITS, WINDOW_STATES } from './constants.js';
 import { isPlainObject } from './util.js';
 
-/** @typedef {{ok: boolean, value?: *, error?: string}} Checked */
+/**
+ * @template T
+ * @typedef {{ok: boolean, value?: T, error?: string}} Checked
+ */
 /** @typedef {{min: number, max: number}} Range */
 
 /**
@@ -37,7 +40,7 @@ const inRange = (value, range) => Number.isFinite(value) && value >= range.min &
 /**
  * Validate a city search string.
  * @param {unknown} input
- * @returns {Checked}
+ * @returns {Checked<string>}
  */
 export function validateCity(input) {
   if (typeof input !== 'string') return { ok: false, error: 'City must be text.' };
@@ -53,7 +56,7 @@ export function validateCity(input) {
  * Validate a coordinate pair.
  * @param {unknown} lat
  * @param {unknown} lon
- * @returns {Checked}
+ * @returns {Checked<{lat: number, lon: number}>}
  */
 export function validateCoordinates(lat, lon) {
   const la = toNumber(lat);
@@ -78,19 +81,22 @@ function boundedNumber({ raw, range, fallback, message }, errors) {
 
 /**
  * Read an enum value, recording `message` when it is not allowed.
- * @param {{raw: any, fallback: string, allowed: readonly string[], message: string}} spec
+ * @param {{raw: unknown, fallback: string, allowed: readonly string[], message: string}} spec
  * @param {string[]} errors
  * @returns {string}
  */
 function enumValue({ raw, fallback, allowed, message }, errors) {
   const value = raw ?? fallback;
-  if (!allowed.includes(value)) errors.push(message);
+  if (typeof value !== 'string' || !allowed.includes(value)) {
+    errors.push(message);
+    return fallback;
+  }
   return value;
 }
 
 /**
  * Read the purifier CADR (m3/h). A blank value means the default.
- * @param {Record<string, any>} home
+ * @param {Record<string, unknown>} home
  * @param {string[]} errors
  * @returns {number}
  */
@@ -103,12 +109,12 @@ function readCadr(home, errors) {
 
 /**
  * @param {unknown} section
- * @returns {Record<string, any>}
+ * @returns {Record<string, unknown>}
  */
 const sectionOf = (section) => (isPlainObject(section) ? section : {});
 
 /**
- * @param {Record<string, any>} commute
+ * @param {Record<string, unknown>} commute
  * @param {string[]} errors
  * @returns {{mode: string, hours: number}}
  */
@@ -120,7 +126,7 @@ function readCommute(commute, errors) {
 }
 
 /**
- * @param {Record<string, any>} home
+ * @param {Record<string, unknown>} home
  * @param {string[]} errors
  * @returns {import('./types.js').Home}
  */
@@ -137,7 +143,7 @@ function readHome(home, errors) {
 }
 
 /**
- * @param {Record<string, any>} household
+ * @param {Record<string, unknown>} household
  * @returns {import('./types.js').Household}
  */
 const readHousehold = (household) => ({
@@ -170,7 +176,7 @@ export function validateProfile(input) {
 /**
  * Validate an optional manual AQI override.
  * @param {unknown} input
- * @returns {Checked}
+ * @returns {Checked<number>}
  */
 export function validateAqi(input) {
   const aqi = toNumber(input);

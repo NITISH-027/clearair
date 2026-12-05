@@ -37,7 +37,7 @@ const isTimeout = (err) => err instanceof Error && (err.name === 'TimeoutError' 
  * @param {typeof fetch} fetchImpl
  * @param {string} url
  * @param {FetchOptions} [options]
- * @returns {Promise<any>}
+ * @returns {Promise<unknown>} the parsed JSON body; callers narrow it
  */
 export async function fetchJson(fetchImpl, url, { init = {}, timeoutMs = UPSTREAM_TIMEOUT_MS } = {}) {
   let response;
@@ -59,7 +59,7 @@ export async function fetchJson(fetchImpl, url, { init = {}, timeoutMs = UPSTREA
  * @param {typeof fetch} fetchImpl
  * @param {string} url
  * @param {FetchOptions & import('./retry.js').RetryOptions} [options]
- * @returns {Promise<any>}
+ * @returns {Promise<unknown>}
  */
 export function fetchJsonWithRetry(fetchImpl, url, { init, timeoutMs, attempts = UPSTREAM_ATTEMPTS, sleep, random } = {}) {
   return withRetry(() => fetchJson(fetchImpl, url, { init, timeoutMs }), {

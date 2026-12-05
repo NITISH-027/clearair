@@ -6,7 +6,7 @@ const TIMEOUT_MS = 100000; // the server may retry the AI service with backoff
 /**
  * @param {string} url
  * @param {RequestInit} [init]
- * @returns {Promise<any>} the parsed JSON body
+ * @returns {Promise<unknown>} the parsed JSON body; callers narrow it
  */
 async function request(url, init = {}) {
   let response;
@@ -15,6 +15,7 @@ async function request(url, init = {}) {
   } catch {
     throw new Error('Could not reach the server. Check your connection and try again.');
   }
+  /** @type {{message?: string}|null} */
   let data = null;
   try {
     data = await response.json();
@@ -25,9 +26,10 @@ async function request(url, init = {}) {
   return data;
 }
 
+/** @returns {Promise<import('/shared/types.js').ConfigResponse>} */
 export async function fetchConfig() {
   try {
-    return await request('/api/config');
+    return /** @type {import('/shared/types.js').ConfigResponse} */ (await request('/api/config'));
   } catch {
     return { aiEnabled: false };
   }
@@ -39,9 +41,6 @@ export async function fetchConfig() {
  * @returns {Promise<import('/shared/types.js').PlanResponse>}
  */
 export function fetchPlan(payload) {
-  return request('/api/plan', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+  const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
+  return /** @type {Promise<import('/shared/types.js').PlanResponse>} */ (request('/api/plan', init));
 }

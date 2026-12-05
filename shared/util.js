@@ -13,7 +13,7 @@ export function round1(value) {
 /**
  * True for a non-null, non-array object.
  * @param {unknown} value
- * @returns {value is Record<string, any>}
+ * @returns {value is Record<string, unknown>}
  */
 export function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

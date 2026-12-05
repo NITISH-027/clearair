@@ -18,19 +18,20 @@ const MAX_KEY_ECHO = 20;
  */
 
 /**
- * @param {{ok: boolean, value?: *, error?: string}} checked
+ * @template T
+ * @param {{ok: boolean, value?: T, error?: string}} checked
  * @param {string} code
- * @returns {*} the validated value
+ * @returns {T} the validated value
  */
 function unwrap(checked, code) {
   if (!checked.ok) throw new ValidationError(code, /** @type {string} */ (checked.error));
-  return checked.value;
+  return /** @type {T} */ (checked.value);
 }
 
 /**
  * Pick the location: a manual AQI, a city or coordinates, in that order.
  * @param {Record<string, unknown>} body
- * @returns {object}
+ * @returns {{aqi?: number, city?: string, lat?: number, lon?: number}}
  */
 function parseLocation(body) {
   if (body.aqi !== undefined && body.aqi !== null && body.aqi !== '') {

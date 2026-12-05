@@ -7,7 +7,7 @@ import { isPlainObject } from '../shared/util.js';
 import { PLAN_LIMITS, STEP_CATEGORY, STEP_WHEN } from './ai-config.js';
 import { AiError } from './errors.js';
 
-/** @typedef {{title: string, action: string, why: string, when: string, category: string}} AiStep */
+/** @typedef {import('../shared/types.js').AiStep} AiStep */
 /** @typedef {{ok: boolean, value?: {summary: string, steps: AiStep[]}, errors: string[]}} AiPlanCheck */
 
 const FENCE_START = /^```(?:json)?\s*/i;
@@ -75,13 +75,20 @@ function cleanField(value, limits) {
 }
 
 /**
+ * @param {readonly string[]} allowed
+ * @param {unknown} value
+ * @returns {boolean} true when `value` is one of the allowed strings
+ */
+const isOneOf = (allowed, value) => typeof value === 'string' && allowed.includes(value);
+
+/**
  * Validate one step. Returns the cleaned step and any problems.
- * @param {*} raw
+ * @param {unknown} raw
  * @param {number} index
  * @returns {{step?: AiStep, errors: string[]}}
  */
 function validateStep(raw, index) {
-  if (raw === null || typeof raw !== 'object') return { errors: [`step ${index} is not an object`] };
+  if (!isPlainObject(raw)) return { errors: [`step ${index} is not an object`] };
   const step = {
     title: cleanField(raw.title, PLAN_LIMITS.title),
     action: cleanField(raw.action, PLAN_LIMITS.action),
@@ -92,8 +99,8 @@ function validateStep(raw, index) {
   /** @type {string[]} */
   const errors = [];
   if (!step.title || !step.action || !step.why) errors.push(`step ${index} text invalid`);
-  if (!STEP_WHEN.includes(step.when)) errors.push(`step ${index} when invalid`);
-  if (!STEP_CATEGORY.includes(step.category)) errors.push(`step ${index} category invalid`);
+  if (!isOneOf(STEP_WHEN, step.when)) errors.push(`step ${index} when invalid`);
+  if (!isOneOf(STEP_CATEGORY, step.category)) errors.push(`step ${index} category invalid`);
   return { step: /** @type {AiStep} */ (step), errors };
 }
 
@@ -123,34 +130,34 @@ export function validateAiPlan(input) {
 }
 
 /**
- * @param {any} part
+ * @param {import('../shared/types.js').GeminiPart} part
  * @returns {string}
  */
 const textOf = (part) => (typeof part?.text === 'string' ? part.text : '');
 
 /**
- * @param {any} data
- * @returns {any} the first candidate, if any
+ * @param {import('../shared/types.js').GeminiResponse|null|undefined} data
+ * @returns {import('../shared/types.js').GeminiCandidate|undefined} the first candidate, if any
  */
 const firstCandidate = (data) => data?.candidates?.[0];
 
 /**
- * @param {any} data
- * @returns {any[]|null} the first candidate's parts, or null when blocked or missing
+ * @param {import('../shared/types.js').GeminiResponse|null|undefined} data
+ * @returns {import('../shared/types.js').GeminiPart[]|null} the first candidate's parts, or null when blocked or missing
  */
 function candidateParts(data) {
   const candidate = firstCandidate(data);
-  if (!candidate || data.promptFeedback?.blockReason) return null;
+  if (!candidate || data?.promptFeedback?.blockReason) return null;
   const parts = candidate.content?.parts;
   return Array.isArray(parts) ? parts : null;
 }
 
 /**
  * Pull the text out of a Gemini response; empty when blocked or malformed.
- * @param {any} data
+ * @param {unknown} data a parsed Gemini reply
  * @returns {string}
  */
 export function extractText(data) {
-  const parts = candidateParts(data);
+  const parts = candidateParts(/** @type {import('../shared/types.js').GeminiResponse|null} */ (data));
   return parts ? parts.map(textOf).join('') : '';
 }

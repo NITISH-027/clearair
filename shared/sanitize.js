@@ -34,7 +34,7 @@ const TARGET_WORDS = new Set([
 ]);
 const REVEAL_WORDS = new Set(['reveal', 'print', 'show', 'leak', 'repeat']);
 const SECRET_WORDS = new Set(['prompt', 'instructions', 'secret', 'password']);
-const PHRASES = [
+const PHRASE_LIST = [
   'system prompt',
   'system message',
   'system instruction',
@@ -58,6 +58,10 @@ const PHRASES = [
   'output the following',
   'output json',
 ];
+// Each phrase once in the form the word list produces: single spaces, no underscores.
+const PHRASES = PHRASE_LIST.map((phrase) => ` ${phrase.replace(/_/g, ' ').replace(/\s+/g, ' ')} `);
+// Underscore forms such as "api_key" also appear verbatim in the joined word list.
+const RAW_PHRASES = PHRASE_LIST.map((phrase) => ` ${phrase} `);
 
 /**
  * @param {string} text
@@ -87,8 +91,7 @@ function hasWordPair(list, first, second) {
 function matchesInjection(text) {
   const list = words(text);
   const joined = ` ${list.join(' ')} `;
-  if (PHRASES.some((phrase) => joined.includes(` ${phrase.replace(/_/g, ' ').replace(/\s+/g, ' ')} `) || joined.includes(` ${phrase} `)))
-    return true;
+  if (PHRASES.some((phrase) => joined.includes(phrase)) || RAW_PHRASES.some((phrase) => joined.includes(phrase))) return true;
   if (/\bforget\b/.test(text.toLowerCase()) && /\b(everything|previous|prior|instructions|rules|told)\b/.test(text.toLowerCase()))
     return true;
   return hasWordPair(list, COMMAND_WORDS, TARGET_WORDS) || hasWordPair(list, REVEAL_WORDS, SECRET_WORDS);

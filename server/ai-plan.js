@@ -92,7 +92,7 @@ async function requestPlan(settings, { model, init }) {
   const data = await fetchJson(settings.fetchImpl, url, { init, timeoutMs: Math.min(settings.timeoutMs, remaining) });
   const checked = validateAiPlan(parseModelJson(extractText(data)));
   if (!checked.ok) throw new AiError('invalid_output');
-  return /** @type {{summary: string, steps: object[]}} */ (checked.value);
+  return /** @type {{summary: string, steps: import('../shared/types.js').AiStep[]}} */ (checked.value);
 }
 
 /**
@@ -180,7 +180,7 @@ function resolveSettings(options) {
  * Ask Gemini for a structured plan. Retries timeouts, 429, 5xx and malformed
  * output with exponential backoff, then throws an AiError.
  * @param {GenerateOptions} options
- * @returns {Promise<{summary: string, steps: object[], model: string}>}
+ * @returns {Promise<{summary: string, steps: import('../shared/types.js').AiStep[], model: string}>}
  */
 export async function generateAiPlan(options) {
   const { settings, models } = resolveSettings(options);

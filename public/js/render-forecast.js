@@ -3,21 +3,21 @@
  * table so screen-reader users get the same numbers.
  */
 import { categoryFor } from '/shared/aqi.js';
+import { HOUR_SLICE } from '/shared/constants.js';
 import { hourLabel } from '/shared/util.js';
 import { el } from './dom.js';
 
-const DAY_SLICE = [0, 10];
-const HOUR_SLICE = [11, 13];
+const DAY_SLICE = { start: 0, end: 10 };
 const MIN_BAR_PERCENT = 4;
 const FULL_BAR_PERCENT = 100;
 const BAR_FULL_SCALE_AQI = 300; // AQI at which a bar fills the chart
 
 /**
  * @param {string} iso
- * @param {number[]} range slice bounds
+ * @param {{start: number, end: number}} range slice bounds
  * @returns {string}
  */
-const part = (iso, range) => iso.slice(...range);
+const part = (iso, { start, end }) => iso.slice(start, end);
 
 /**
  * True when the point falls in the two-hour cleanest window.

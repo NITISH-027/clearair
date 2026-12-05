@@ -38,11 +38,11 @@ function renderAqiCard(plan, air) {
 }
 
 /**
- * @param {any} ai Gemini block: model, summary, notice, steps
+ * @param {import('/shared/types.js').GeminiAiBlock} ai Gemini block: model, summary, notice, steps
  * @returns {HTMLElement}
  */
 function renderGemini(ai) {
-  const steps = ai.steps.map((/** @type {any} */ s) =>
+  const steps = ai.steps.map((s) =>
     el('li', { class: 'item' }, [
       el('h3', {}, [s.title, ' ', el('span', { class: 'tag', text: `${s.when}, ${s.category}` })]),
       el('p', { text: s.action }),
@@ -60,7 +60,7 @@ function renderGemini(ai) {
 }
 
 /**
- * @param {any} ai fallback block: source, label, notice, reason, detail
+ * @param {import('/shared/types.js').FallbackAiBlock|import('/shared/types.js').OffAiBlock} ai fallback or off block
  * @returns {HTMLElement}
  */
 function renderFallback(ai) {
@@ -77,7 +77,7 @@ function renderFallback(ai) {
 }
 
 /**
- * @param {any} ai the `ai` block of the response
+ * @param {import('/shared/types.js').AiBlock} ai the `ai` block of the response
  * @returns {HTMLElement}
  */
 function renderAi(ai) {

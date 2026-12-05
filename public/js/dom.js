@@ -26,10 +26,11 @@ export function clear(node) {
  * Find an element that the page must contain.
  * @template {HTMLElement} T
  * @param {string} id
+ * @param {Pick<Document, 'getElementById'>} [root] the document to search
  * @returns {T}
  */
-export function byId(id) {
-  const node = document.getElementById(id);
+export function byId(id, root = document) {
+  const node = root.getElementById(id);
   if (!node) throw new Error(`Missing element #${id}`);
   return /** @type {T} */ (node);
 }

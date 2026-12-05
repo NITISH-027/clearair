@@ -24,6 +24,18 @@
 /** @typedef {{aqi: number, category: string, level: number, summary: string, bestWindow: BestWindow|null, sections: PlanSection[], actionIds: string[], exposure: ExposureBlock}} Plan */
 /** @typedef {{profile: Profile, level: number, bestWindow: BestWindow|null, pm25: number, bestPm25: number|null}} PlanContext */
 
-/** @typedef {{plan: Plan, air: AirData, ai: any}} PlanResponse the /api/plan response body */
+/** @typedef {{title: string, action: string, why: string, when: string, category: string}} AiStep one step of the Gemini plan */
+/** @typedef {{source: 'gemini', model: string, summary: string, steps: AiStep[], notice?: string}} GeminiAiBlock */
+/** @typedef {{source: 'fallback', reason: string, label: string, notice?: string, detail?: string}} FallbackAiBlock */
+/** @typedef {{source: 'off', label: string, notice?: string}} OffAiBlock */
+/** @typedef {GeminiAiBlock|FallbackAiBlock|OffAiBlock} AiBlock the `ai` part of the response, told apart by `source` */
+/** @typedef {{aiEnabled: boolean}} ConfigResponse the /api/config response body */
+/** @typedef {{plan: Plan, air: AirData, ai: AiBlock}} PlanResponse the /api/plan response body */
+
+/** @typedef {{text?: unknown}} GeminiPart */
+/** @typedef {{content?: {parts?: GeminiPart[]}}} GeminiCandidate */
+/** @typedef {{candidates?: GeminiCandidate[], promptFeedback?: {blockReason?: unknown}}} GeminiResponse a Gemini generateContent reply (only the fields we read) */
+/** @typedef {{name?: unknown, admin1?: unknown, country?: unknown, latitude: number, longitude: number}} GeocodeHit */
+/** @typedef {{us_aqi: number, pm2_5: number, pm10?: number, time: string}} CurrentReading the `current` block of an Open-Meteo reply */
 
 export {};

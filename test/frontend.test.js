@@ -1,47 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { FakeDocument, installBrowser, makeForm } from './fake-dom.js';
 
-// The page imports '/shared/...' (a URL path in the browser). Map it to the repo folder for Node.
-const sharedRoot = pathToFileURL(new URL('../shared/', import.meta.url).pathname).href;
-const hook = `export const resolve = (specifier, context, next) =>
-  next(specifier.startsWith('/shared/') ? ${JSON.stringify(sharedRoot)} + specifier.slice(8) : specifier, context);`;
-register(`data:text/javascript,${encodeURIComponent(hook)}`);
-
-/** Minimal DOM stand-ins: enough for the page helpers, no browser needed. */
-class FakeNode {
-  constructor(tag) {
-    this.tag = tag;
-    this.attrs = new Map();
-    this.kids = [];
-    this.textContent = '';
-    this.className = '';
-  }
-  setAttribute(key, value) {
-    this.attrs.set(key, value);
-  }
-  append(child) {
-    this.kids.push(child);
-  }
-  replaceChildren() {
-    this.kids = [];
-  }
-}
-
-const storage = new Map();
-const byIdMap = new Map();
-globalThis.document = {
-  createElement: (tag) => new FakeNode(tag),
-  getElementById: (id) => byIdMap.get(id) ?? null,
-};
-globalThis.localStorage = {
-  getItem: (key) => storage.get(key) ?? null,
-  setItem: (key, value) => storage.set(key, value),
-};
+const doc = new FakeDocument(['present']);
+const storage = installBrowser(doc);
 
 const { el, clear, byId } = await import('../public/js/dom.js');
 const { readProfile, saveForm, restoreForm } = await import('../public/js/form-state.js');
+const { fetchConfig, fetchPlan } = await import('../public/js/api.js');
 
 test('el builds a node from text, class and plain attributes and appends children', () => {
   const child = el('span', { text: 'inner' });
@@ -64,51 +30,13 @@ test('clear removes children and byId finds a node or throws a clear error', () 
   const node = el('div', {}, ['a', 'b']);
   clear(node);
   assert.deepEqual(node.kids, []);
-  byIdMap.set('present', node);
-  assert.equal(byId('present'), node);
+  assert.equal(byId('present'), doc.getElementById('present'));
+  assert.equal(byId('present', doc), doc.getElementById('present'));
   assert.throws(() => byId('absent'), /Missing element #absent/);
 });
 
-const profile = {
-  household: { children: true, elderly: false, respiratory: true, pregnant: false },
-  commute: { mode: 'metro', hours: 2 },
-  exercise: { outdoorHours: 1 },
-  home: { windows: 'closed', purifier: true, purifierCadr: 300, cooking: 'induction' },
-};
-
-/** Look up a key without indexing an object by a variable. */
-const pick = (obj, key) => new Map(Object.entries(obj)).get(key);
-
-/** A form whose controls are plain objects, plus a FormData stand-in that reads from it. */
-function makeForm() {
-  const controls = {
-    mode: { value: 'bus' },
-    commuteHours: { value: '1' },
-    exerciseHours: { value: '0.5' },
-    cooking: { value: 'lpg' },
-    windows: { value: 'open' },
-    purifier: { checked: false },
-    cadr: { value: '200' },
-  };
-  const boxes = Object.fromEntries(['children', 'elderly', 'respiratory', 'pregnant'].map((n) => [n, { checked: false }]));
-  return { controls, boxes, elements: { ...controls, namedItem: (name) => pick(boxes, name) } };
-}
-
-globalThis.FormData = class {
-  constructor(form) {
-    this.form = form;
-  }
-  has(name) {
-    const c = pick(this.form.boxes, name) ?? pick(this.form.controls, name);
-    return Boolean(c?.checked);
-  }
-  get(name) {
-    return pick(this.form.controls, name).value;
-  }
-};
-
 test('readProfile reads checkboxes and fields from the form', () => {
-  const form = makeForm();
+  const form = makeForm(doc);
   form.boxes.children.checked = true;
   form.controls.purifier.checked = true;
   const read = readProfile(form);
@@ -120,20 +48,19 @@ test('readProfile reads checkboxes and fields from the form', () => {
 
 test('a saved form restores into a fresh form, re-validated', () => {
   storage.clear();
-  const source = makeForm();
+  const source = makeForm(doc);
   source.boxes.children.checked = true;
   source.boxes.respiratory.checked = true;
-  source.controls.mode.value = 'metro';
-  source.controls.commuteHours.value = '2';
-  source.controls.exerciseHours.value = '1';
-  source.controls.cooking.value = 'induction';
-  source.controls.windows.value = 'closed';
-  source.controls.purifier.checked = true;
-  source.controls.cadr.value = '300';
-  const cityInput = { value: 'Delhi' };
-  saveForm({ form: source, cityInput });
+  Object.assign(source.controls.mode, { value: 'metro' });
+  Object.assign(source.controls.commuteHours, { value: '2' });
+  Object.assign(source.controls.exerciseHours, { value: '1' });
+  Object.assign(source.controls.cooking, { value: 'induction' });
+  Object.assign(source.controls.windows, { value: 'closed' });
+  Object.assign(source.controls.purifier, { checked: true });
+  Object.assign(source.controls.cadr, { value: '300' });
+  saveForm({ form: source, cityInput: { value: 'Delhi' } });
 
-  const target = makeForm();
+  const target = makeForm(doc);
   const targetCity = { value: '' };
   restoreForm({ form: target, cityInput: targetCity });
   assert.equal(targetCity.value, 'Delhi');
@@ -147,7 +74,7 @@ test('a saved form restores into a fresh form, re-validated', () => {
 test('restore ignores missing, corrupt, invalid or city-less saved state', () => {
   const key = 'clearair.profile.v2';
   const city = { value: 'keep' };
-  const form = makeForm();
+  const form = makeForm(doc);
   storage.clear();
   restoreForm({ form, cityInput: city });
   storage.set(key, '{not json');
@@ -156,6 +83,12 @@ test('restore ignores missing, corrupt, invalid or city-less saved state', () =>
   restoreForm({ form, cityInput: city });
   assert.equal(city.value, 'keep');
   assert.equal(form.controls.mode.value, 'bus');
+  const profile = {
+    household: { children: true },
+    commute: { mode: 'metro', hours: 2 },
+    exercise: { outdoorHours: 1 },
+    home: { windows: 'closed', purifier: true, purifierCadr: 300, cooking: 'induction' },
+  };
   storage.set(key, JSON.stringify({ city: 42, profile }));
   restoreForm({ form, cityInput: city });
   assert.equal(city.value, 'keep');
@@ -168,6 +101,48 @@ test('saving does not throw when storage is blocked', () => {
   globalThis.localStorage.setItem = () => {
     throw new Error('blocked');
   };
-  assert.doesNotThrow(() => saveForm({ form: makeForm(), cityInput: { value: 'Delhi' } }));
+  assert.doesNotThrow(() => saveForm({ form: makeForm(doc), cityInput: { value: 'Delhi' } }));
   globalThis.localStorage.setItem = original;
+});
+
+const reply = (data, ok = true, status = ok ? 200 : 500) => ({ ok, status, json: async () => data });
+
+test('fetchConfig returns the server setting and falls back to AI off on any failure', async () => {
+  globalThis.fetch = async () => reply({ aiEnabled: true });
+  assert.deepEqual(await fetchConfig(), { aiEnabled: true });
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  assert.deepEqual(await fetchConfig(), { aiEnabled: false });
+});
+
+test('fetchPlan posts JSON and returns the parsed body', async () => {
+  let seen;
+  globalThis.fetch = async (url, init) => {
+    seen = { url, init };
+    return reply({ plan: 'ok' });
+  };
+  assert.deepEqual(await fetchPlan({ city: 'Delhi' }), { plan: 'ok' });
+  assert.equal(seen.url, '/api/plan');
+  assert.equal(seen.init.method, 'POST');
+  assert.equal(seen.init.headers['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(seen.init.body), { city: 'Delhi' });
+  assert.ok(seen.init.signal);
+});
+
+test('fetchPlan turns server errors, bad bodies and network failures into readable errors', async () => {
+  globalThis.fetch = async () => reply({ error: 'bad_city', message: 'We could not find that place.' }, false, 404);
+  await assert.rejects(fetchPlan({}), { message: 'We could not find that place.' });
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 502,
+    json: async () => {
+      throw new Error('not json');
+    },
+  });
+  await assert.rejects(fetchPlan({}), { message: 'Something went wrong. Please try again.' });
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  await assert.rejects(fetchPlan({}), { message: /Could not reach the server/ });
 });

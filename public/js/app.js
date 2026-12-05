@@ -1,5 +1,6 @@
 /**
  * Page controller: wires the form to the API and shows the results.
+ * `initApp(doc)` does all the wiring, so a test can run it against a stand-in document.
  */
 import { validateCity, validateProfile, validateAqi } from '/shared/validate.js';
 import { fetchConfig, fetchPlan } from './api.js';
@@ -8,23 +9,36 @@ import { byId, clear } from './dom.js';
 import { readProfile, restoreForm, saveForm } from './form-state.js';
 
 const FIX_FIELD_MESSAGE = 'Please fix the highlighted field.';
+const GEOLOCATION_OPTIONS = { timeout: 10000, maximumAge: 600000 };
 
-const form = /** @type {import('./form-state.js').PlanForm} */ (byId('plan-form'));
-const statusEl = byId('status');
-const results = byId('results');
-const resultsBody = byId('results-body');
-const submitBtn = /** @type {HTMLButtonElement} */ (byId('submit'));
-const locateBtn = /** @type {HTMLButtonElement} */ (byId('locate'));
-const cityInput = /** @type {HTMLInputElement} */ (byId('city'));
-const cityError = byId('city-error');
-const aqiInput = /** @type {HTMLInputElement} */ (byId('manual-aqi'));
-const aqiError = byId('aqi-error');
-const routineError = byId('routine-error');
-const cadrField = byId('cadr-field');
-const cadrError = byId('cadr-error');
-const notesInput = /** @type {HTMLTextAreaElement} */ (byId('notes'));
-const notesCount = byId('notes-count');
-const aiToggle = byId('ai-toggle');
+/**
+ * Find every element the page controller touches.
+ * @param {Pick<Document, 'getElementById'>} doc
+ */
+function lookup(doc) {
+  /** @type {<T extends HTMLElement = HTMLElement>(id: string) => T} */
+  const get = (id) => byId(id, doc);
+  return {
+    form: /** @type {import('./form-state.js').PlanForm} */ (/** @type {unknown} */ (get('plan-form'))),
+    statusEl: get('status'),
+    results: get('results'),
+    resultsBody: get('results-body'),
+    submitBtn: get('submit'),
+    locateBtn: get('locate'),
+    cityInput: get('city'),
+    cityError: get('city-error'),
+    aqiInput: get('manual-aqi'),
+    aqiError: get('aqi-error'),
+    routineError: get('routine-error'),
+    cadrField: get('cadr-field'),
+    cadrError: get('cadr-error'),
+    notesInput: get('notes'),
+    notesCount: get('notes-count'),
+    aiToggle: get('ai-toggle'),
+  };
+}
+
+/** @typedef {ReturnType<typeof lookup>} Ui */
 
 /**
  * @param {unknown} err
@@ -33,12 +47,13 @@ const aiToggle = byId('ai-toggle');
 const messageOf = (err) => (err instanceof Error ? err.message : String(err));
 
 /**
+ * @param {Ui} ui
  * @param {string} message
  * @param {boolean} [isError]
  */
-function setStatus(message, isError = false) {
-  statusEl.textContent = message;
-  statusEl.classList.toggle('is-error', isError);
+function setStatus(ui, message, isError = false) {
+  ui.statusEl.textContent = message;
+  ui.statusEl.classList.toggle('is-error', isError);
 }
 
 /**
@@ -55,113 +70,175 @@ function showError(node, input, message) {
   }
 }
 
-function syncRoutine() {
-  const home = form.elements.mode.value === 'wfh';
-  form.elements.commuteHours.disabled = home;
-  if (home) form.elements.commuteHours.value = '0';
+/**
+ * Enable or disable both buttons that start a request, so requests cannot overlap.
+ * @param {Ui} ui
+ * @param {boolean} busy
+ */
+function setBusy(ui, busy) {
+  /** @type {HTMLButtonElement} */ (ui.submitBtn).disabled = busy;
+  /** @type {HTMLButtonElement} */ (ui.locateBtn).disabled = busy;
 }
 
-function syncPurifier() {
-  cadrField.hidden = !form.elements.purifier.checked;
+/** @param {Ui} ui */
+function syncRoutine(ui) {
+  const { elements } = ui.form;
+  const home = elements.mode.value === 'wfh';
+  elements.commuteHours.disabled = home;
+  if (home) elements.commuteHours.value = '0';
 }
 
-/** @param {import('/shared/types.js').PlanResponse} result */
-function show(result) {
-  document.body.dataset.level = String(result.plan.level);
-  clear(resultsBody);
-  resultsBody.append(renderResults(result));
-  results.hidden = false;
-  results.focus({ preventScroll: true });
-  results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+/** @param {Ui} ui */
+function syncPurifier(ui) {
+  ui.cadrField.hidden = !ui.form.elements.purifier.checked;
+}
+
+/**
+ * @param {Ui} ui
+ * @param {import('/shared/types.js').PlanResponse} result
+ */
+function show(ui, result) {
+  ui.results.ownerDocument.body.dataset.level = String(result.plan.level);
+  clear(ui.resultsBody);
+  ui.resultsBody.append(renderResults(result));
+  ui.results.hidden = false;
+  ui.results.focus({ preventScroll: true });
+  ui.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/**
+ * Validate the profile part of the form. Shows the first problem and returns null when invalid.
+ * @param {Ui} ui
+ * @returns {import('/shared/types.js').Profile|null}
+ */
+function checkedProfile(ui) {
+  ui.routineError.hidden = true;
+  showError(ui.cadrError, null, '');
+  const profile = validateProfile(readProfile(ui.form));
+  if (profile.ok) return /** @type {import('/shared/types.js').Profile} */ (profile.value);
+  const message = profile.errors[0];
+  showError(message.startsWith('Purifier') ? ui.cadrError : ui.routineError, null, message);
+  setStatus(ui, FIX_FIELD_MESSAGE, true);
+  return null;
 }
 
 /**
  * Validate the form and send `where` ({city} | {lat, lon} | {aqi}) with the profile.
+ * @param {Ui} ui
  * @param {Record<string, unknown>} where
  */
-async function run(where) {
-  routineError.hidden = true;
-  showError(cadrError, null, '');
-  const profile = validateProfile(readProfile(form));
-  if (!profile.ok) {
-    const message = profile.errors[0];
-    showError(message.startsWith('Purifier') ? cadrError : routineError, null, message);
-    setStatus(FIX_FIELD_MESSAGE, true);
-    return;
-  }
-  submitBtn.disabled = true;
-  locateBtn.disabled = true;
+async function run(ui, where) {
+  const profile = checkedProfile(ui);
+  if (!profile) return;
+  setBusy(ui, true);
   // When the server has no AI key, still ask: the response then labels the rule-based plan clearly.
-  const useAi = aiToggle.hidden || form.elements.useAi.checked;
-  setStatus(useAi && !aiToggle.hidden ? 'Reading the air and asking Gemini for your plan...' : 'Reading the air and building your plan...');
+  const useAi = ui.aiToggle.hidden || ui.form.elements.useAi.checked;
+  setStatus(
+    ui,
+    useAi && !ui.aiToggle.hidden ? 'Reading the air and asking Gemini for your plan...' : 'Reading the air and building your plan...',
+  );
   try {
-    const result = await fetchPlan({
-      ...where,
-      profile: profile.value,
-      notes: notesInput.value,
-      useAi,
-    });
-    show(result);
-    saveForm({ form, cityInput });
-    const where2 = result.air.place ? result.air.place.name : 'your reading';
-    setStatus(`Plan ready for ${where2}. AQI ${result.plan.aqi}, ${result.plan.category}.`);
+    const result = await fetchPlan({ ...where, profile, notes: /** @type {HTMLTextAreaElement} */ (ui.notesInput).value, useAi });
+    show(ui, result);
+    saveForm({ form: ui.form, cityInput: /** @type {HTMLInputElement} */ (ui.cityInput) });
+    const placeName = result.air.place ? result.air.place.name : 'your reading';
+    setStatus(ui, `Plan ready for ${placeName}. AQI ${result.plan.aqi}, ${result.plan.category}.`);
   } catch (err) {
-    setStatus(messageOf(err), true);
+    setStatus(ui, messageOf(err), true);
   } finally {
-    submitBtn.disabled = false;
-    locateBtn.disabled = false;
+    setBusy(ui, false);
   }
 }
 
-form.addEventListener('submit', (event) => {
+/**
+ * Handle a typed AQI. Returns true when the field was used (valid or not).
+ * @param {Ui} ui
+ * @returns {boolean}
+ */
+function submitManualAqi(ui) {
+  const input = /** @type {HTMLInputElement} */ (ui.aqiInput);
+  const manual = input.value.trim();
+  if (manual === '') return false;
+  const aqi = validateAqi(manual);
+  if (aqi.ok) {
+    run(ui, { aqi: aqi.value });
+    return true;
+  }
+  showError(ui.aqiError, input, aqi.error);
+  input.focus();
+  setStatus(ui, FIX_FIELD_MESSAGE, true);
+  return true;
+}
+
+/**
+ * @param {Ui} ui
+ * @param {Event} event
+ */
+function onSubmit(ui, event) {
   event.preventDefault();
-  showError(cityError, cityInput, '');
-  showError(aqiError, aqiInput, '');
-  const manual = aqiInput.value.trim();
-  if (manual !== '') {
-    const aqi = validateAqi(manual);
-    if (!aqi.ok) {
-      showError(aqiError, aqiInput, aqi.error);
-      aqiInput.focus();
-      setStatus(FIX_FIELD_MESSAGE, true);
-      return;
-    }
-    run({ aqi: aqi.value });
-    return;
-  }
+  const cityInput = /** @type {HTMLInputElement} */ (ui.cityInput);
+  showError(ui.cityError, cityInput, '');
+  showError(ui.aqiError, ui.aqiInput, '');
+  if (submitManualAqi(ui)) return;
   const city = validateCity(cityInput.value);
-  if (!city.ok) {
-    showError(cityError, cityInput, city.error);
-    cityInput.focus();
-    setStatus(FIX_FIELD_MESSAGE, true);
+  if (city.ok) {
+    run(ui, { city: city.value });
     return;
   }
-  run({ city: city.value });
-});
+  showError(ui.cityError, cityInput, city.error);
+  cityInput.focus();
+  setStatus(ui, FIX_FIELD_MESSAGE, true);
+}
 
-locateBtn.addEventListener('click', () => {
-  if (!('geolocation' in navigator)) {
-    setStatus('Your browser cannot share location. Type your city instead.', true);
+/**
+ * Ask the device for its position. Both request buttons stay disabled until it answers.
+ * @param {Ui} ui
+ * @param {Pick<Navigator, 'geolocation'>|{}} nav
+ */
+function onLocate(ui, nav) {
+  if (!('geolocation' in nav)) {
+    setStatus(ui, 'Your browser cannot share location. Type your city instead.', true);
     return;
   }
-  setStatus('Asking your device for your location...');
-  navigator.geolocation.getCurrentPosition(
-    (pos) => run({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-    () => setStatus('Location was not shared. Type your city instead.', true),
-    { timeout: 10000, maximumAge: 600000 },
+  setBusy(ui, true);
+  setStatus(ui, 'Asking your device for your location...');
+  nav.geolocation.getCurrentPosition(
+    (pos) => run(ui, { lat: pos.coords.latitude, lon: pos.coords.longitude }).finally(() => setBusy(ui, false)),
+    () => {
+      setBusy(ui, false);
+      setStatus(ui, 'Location was not shared. Type your city instead.', true);
+    },
+    GEOLOCATION_OPTIONS,
   );
-});
+}
 
-form.elements.mode.addEventListener('change', syncRoutine);
-form.elements.purifier.addEventListener('change', syncPurifier);
-notesInput.addEventListener('input', () => {
-  notesCount.textContent = String(notesInput.value.length);
-});
+/** @param {Ui} ui */
+function syncNotesCount(ui) {
+  ui.notesCount.textContent = String(/** @type {HTMLTextAreaElement} */ (ui.notesInput).value.length);
+}
 
-restoreForm({ form, cityInput });
-syncRoutine();
-syncPurifier();
-notesCount.textContent = String(notesInput.value.length);
-fetchConfig().then((config) => {
-  aiToggle.hidden = !config.aiEnabled;
-});
+/**
+ * Wire the page: listeners, saved form state and the server's AI setting.
+ * @param {Pick<Document, 'getElementById'>} doc
+ * @param {Pick<Navigator, 'geolocation'>|{}} [nav] the browser's navigator
+ * @returns {Ui} the elements it wired, for tests
+ */
+export function initApp(doc, nav = globalThis.navigator) {
+  const ui = lookup(doc);
+  ui.form.addEventListener('submit', (event) => onSubmit(ui, event));
+  ui.locateBtn.addEventListener('click', () => onLocate(ui, nav));
+  ui.form.elements.mode.addEventListener('change', () => syncRoutine(ui));
+  ui.form.elements.purifier.addEventListener('change', () => syncPurifier(ui));
+  ui.notesInput.addEventListener('input', () => syncNotesCount(ui));
+  restoreForm({ form: ui.form, cityInput: /** @type {HTMLInputElement} */ (ui.cityInput) });
+  syncRoutine(ui);
+  syncPurifier(ui);
+  syncNotesCount(ui);
+  fetchConfig().then((config) => {
+    ui.aiToggle.hidden = !config.aiEnabled;
+  });
+  return ui;
+}
+
+// In a real page the form exists, so start up. A test imports this file without one.
+if (typeof document !== 'undefined' && document.getElementById('plan-form')) initApp(document);

@@ -19,6 +19,9 @@ test('serves the page with strict security headers', async () => {
     const head = await fetch(`${base}/`, { method: 'HEAD' });
     assert.equal(head.status, 200);
     assert.equal((await fetch(`${base}/healthz`)).status, 200);
+    assert.equal((await fetch(`${base}/healthz`, { method: 'HEAD' })).status, 200);
+    const post = await fetch(`${base}/healthz`, { method: 'POST' });
+    assert.equal(post.status, 405);
   });
 });
 

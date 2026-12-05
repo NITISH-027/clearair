@@ -20,14 +20,14 @@ import { fetchJsonWithRetry } from './upstream.js';
 /**
  * @typedef {object} AirDeps
  * @property {typeof fetch} fetchImpl
- * @property {import('./cache.js').TtlCache} airCache
+ * @property {import('./cache.js').TtlCache<import('../shared/types.js').AirData>} airCache
  * @property {import('./retry.js').RetryOptions} retry
  */
 /** @typedef {{name: string, region: string, country: string, lat: number, lon: number}} Place */
 
 /**
  * Reduce an Open-Meteo hourly block to the next 24 valid points from `currentTime`.
- * @param {{time?: string[], pm2_5?: number[], us_aqi?: number[]}} hourly
+ * @param {{time?: string[], pm2_5?: number[], us_aqi?: number[]}|undefined} hourly
  * @param {string} currentTime
  * @returns {Array<{time: string, pm25: number, aqi: number}>}
  */
@@ -59,7 +59,7 @@ function safeLabel(value) {
  * @param {AirDeps} deps
  * @param {string} url
  * @param {string} failureMessage
- * @returns {Promise<any>}
+ * @returns {Promise<unknown>}
  */
 async function getUpstream(deps, url, failureMessage) {
   try {
@@ -70,7 +70,7 @@ async function getUpstream(deps, url, failureMessage) {
 }
 
 /**
- * @param {any} hit first geocoder result
+ * @param {import('../shared/types.js').GeocodeHit} hit first geocoder result
  * @returns {Place}
  */
 function placeFromHit(hit) {
@@ -91,7 +91,9 @@ function placeFromHit(hit) {
  */
 async function geocodeCity(deps, city) {
   const query = new URLSearchParams({ name: city, count: '1', language: 'en', format: 'json' });
-  const data = await getUpstream(deps, `${GEOCODE_URL}?${query}`, 'The place lookup service did not respond.');
+  const data = /** @type {{results?: import('../shared/types.js').GeocodeHit[]}|null} */ (
+    await getUpstream(deps, `${GEOCODE_URL}?${query}`, 'The place lookup service did not respond.')
+  );
   const hit = data?.results?.[0];
   if (!hit || !Number.isFinite(hit.latitude) || !Number.isFinite(hit.longitude)) {
     throw new NotFoundError('place_not_found', 'We could not find that place. Try a nearby city.');
@@ -116,10 +118,10 @@ function resolvePlace(deps, location) {
 }
 
 /**
- * @param {any} cur the `current` block of an Open-Meteo response
- * @returns {boolean}
+ * @param {Partial<import('../shared/types.js').CurrentReading>|undefined} cur the `current` block of an Open-Meteo response
+ * @returns {cur is import('../shared/types.js').CurrentReading}
  */
-const hasReading = (cur) => Boolean(cur) && Number.isFinite(cur.us_aqi) && Number.isFinite(cur.pm2_5) && typeof cur.time === 'string';
+const hasReading = (cur) => !!cur && Number.isFinite(cur.us_aqi) && Number.isFinite(cur.pm2_5) && typeof cur.time === 'string';
 
 /**
  * @param {Place} place
@@ -143,13 +145,21 @@ function airUrl(place) {
  */
 async function fetchLiveAir(deps, location) {
   const place = await resolvePlace(deps, location);
-  const data = await getUpstream(deps, airUrl(place), 'The air quality service did not respond.');
+  const data =
+    /** @type {{current?: Partial<import('../shared/types.js').CurrentReading>, hourly?: {time?: string[], pm2_5?: number[], us_aqi?: number[]}}|null} */ (
+      await getUpstream(deps, airUrl(place), 'The air quality service did not respond.')
+    );
   const cur = data?.current;
   if (!hasReading(cur)) throw new UpstreamApiError('no_reading', 'No current air quality reading for that place.');
   return {
     place,
-    current: { aqi: Math.round(cur.us_aqi), pm25: cur.pm2_5, pm10: Number.isFinite(cur.pm10) ? cur.pm10 : null, time: cur.time },
-    hourly: pickHourly(data.hourly, cur.time),
+    current: {
+      aqi: Math.round(cur.us_aqi),
+      pm25: cur.pm2_5,
+      pm10: Number.isFinite(cur.pm10) ? /** @type {number} */ (cur.pm10) : null,
+      time: cur.time,
+    },
+    hourly: pickHourly(/** @type {NonNullable<typeof data>} */ (data).hourly, cur.time),
     source: 'live',
     dataSource: AIR_SOURCE,
   };

@@ -1,0 +1,495 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index bb3d005..27acf29 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -10,7 +10,7 @@ jobs:
+       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+         with:
+           node-version: 22
+-      - run: npm install
++      - run: npm ci
+       - name: Lint (ESLint + security plugin)
+         run: npm run lint
+       - name: Type check (tsc --checkJs)
+diff --git a/README.md b/README.md
+index 740815f..6f6801b 100644
+--- a/README.md
++++ b/README.md
+@@ -68,7 +68,7 @@ test/                     Node test runner suites
+ | Code quality | Small single-purpose ES modules (`server/`, `shared/`, `public/js/`), no runtime dependencies, pure planning and model code separated from I/O, JSDoc and cited formulas, ESLint with strict complexity rules (complexity 8, cognitive complexity 10, 35 lines per function, depth 3, 3 parameters) plus `eslint-plugin-sonarjs`, Prettier, `tsc --checkJs` with 0 errors, structured logger and one central error handler |
+ | Security | Strict CSP, CORS allowlist, per-route input validation and body cap, rate limits (plan 20/min, Gemini 8/min per client), prompt-injection defense, key only in env and header, `.env.example`, `.gitignore`, ESLint security plugin and Semgrep clean, `npm audit` 0 |
+ | Efficiency | 15 min TTL caches with in-flight de-duplication for AQI fetches and identical Gemini requests, preloaded static files, no runtime dependencies, repo well under 1 MB |
+-| Testing | 128 tests (unit and HTTP integration) using the Node test runner, coverage gate in CI |
++| Testing | 136 tests (unit, HTTP integration and page helpers) using the Node test runner, coverage gate in CI |
+ | Accessibility | Semantic landmarks, labelled fields, visible 3 px focus ring, text contrast 7:1 or better for body and muted text (measured), control borders 3:1, live region for results, reduced-motion support, decorative art hidden from screen readers, works without a mouse; axe 0 violations, Lighthouse 100 |
+ 
+ ## Gemini pipeline (`server/ai-plan.js`, with `ai-config.js`, `ai-prompt.js`, `ai-validate.js`)
+@@ -145,7 +145,7 @@ npm run typecheck       # tsc --noEmit --allowJs --checkJs: 0 errors
+ npm run format:check    # Prettier
+ semgrep --config p/javascript --metrics off .   # 0 findings (68 rules)
+ npm audit               # 0 vulnerabilities
+-npm run test:coverage   # 128 tests; 100% lines, 97.8% branches, 99.6% functions
++npm run test:coverage   # 136 tests; 100% lines, 97.8% branches, 99.6% functions
+ ```
+ 
+ CI (`.github/workflows/ci.yml`) runs lint, type check, format check, `npm audit`, Semgrep, tests with coverage thresholds, and a Docker build.
+@@ -155,3 +155,4 @@ CI (`.github/workflows/ci.yml`) runs lint, type check, format check, `npm audit`
+ - The Gemini path is covered by tests with a fake `fetch` (valid, malformed, timeout, error, injection, model fallback) and was also run live on 26 Nov 2026 with `gemini-3.5-flash-lite`. Google renames models often, so set `GEMINI_MODEL` if the default stops working.
+ - Air data comes from Open-Meteo (modelled CAMS data, not a ground monitor). If it is down the API returns 502 with a clear message.
+ - Rate limits and caches are in memory, per process.
++- Static files are served from memory with a content ETag (304 when unchanged) and gzip for text files. Only the form-state and DOM helpers of the browser code have unit tests; the rest of the page code is checked by hand and by the accessibility tests on the markup.
+diff --git a/package-lock.json b/package-lock.json
+index 115dd81..b19c511 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -541,9 +541,9 @@
+       "license": "MIT"
+     },
+     "node_modules/cross-spawn": {
+-      "version": "7.0.6",
+-      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
+-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
++      "version": "7.1.2",
++      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
++      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
+       "dev": true,
+       "license": "MIT",
+       "dependencies": {
+@@ -734,9 +734,9 @@
+       }
+     },
+     "node_modules/eslint-plugin-sonarjs/node_modules/minimatch": {
+-      "version": "11.0.9",
+-      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.9.tgz",
+-      "integrity": "sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==",
++      "version": "11.0.10",
++      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.10.tgz",
++      "integrity": "sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==",
+       "dev": true,
+       "license": "BlueOak-1.0.0",
+       "dependencies": {
+diff --git a/server/error-handler.js b/server/error-handler.js
+index 63484eb..56fd51c 100644
+--- a/server/error-handler.js
++++ b/server/error-handler.js
+@@ -15,7 +15,7 @@ import { logger } from './logger.js';
+  */
+ export function handleError(res, err) {
+   const known = err instanceof HttpError;
+-  if (!known) logger.error('unhandled_error', { name: /** @type {any} */ (err)?.name });
++  if (!known) logger.error('unhandled_error', { name: err instanceof Error ? err.name : typeof err });
+   const status = known ? err.status : 500;
+   sendJson(res, {
+     status,
+diff --git a/server/plan-service.js b/server/plan-service.js
+index a8f15b2..bfd3fc5 100644
+--- a/server/plan-service.js
++++ b/server/plan-service.js
+@@ -6,6 +6,7 @@ import { buildPlan } from '../shared/planner.js';
+ import { DEFAULT_MODEL } from './ai-config.js';
+ import { aiCacheKey, buildFacts } from './ai-prompt.js';
+ import { generateAiPlan } from './ai-plan.js';
++import { AiError } from './errors.js';
+ import { loadAir } from './air.js';
+ import { TtlCache } from './cache.js';
+ import { AI_LIMIT_PER_MINUTE, CACHE_MAX_ENTRIES, CACHE_TTL_MS, RATE_WINDOW_MS } from './config.js';
+@@ -63,9 +64,9 @@ async function askGemini(deps, { facts, notes }) {
+     const result = await generateAiPlan({ fetchImpl, env, facts, notes, sleep, random });
+     return { source: 'gemini', model: result.model, summary: result.summary, steps: result.steps };
+   } catch (error) {
+-    const err = /** @type {any} */ (error);
+-    logger.warn('gemini_fallback', { code: err.code, detail: err.detail });
+-    return fallback(err.code, { detail: err.detail });
++    const { code, detail } = error instanceof AiError ? error : { code: 'api_error', detail: '' };
++    logger.warn('gemini_fallback', { code, detail });
++    return fallback(code, { detail });
+   }
+ }
+ 
+diff --git a/server/routes.js b/server/routes.js
+index a63bb33..3ab68a4 100644
+--- a/server/routes.js
++++ b/server/routes.js
+@@ -10,11 +10,11 @@ import { findStaticFile, sendStaticFile } from './static.js';
+ 
+ /**
+  * @typedef {object} RouteContext
+- * @property {{createResponse: Function, aiEnabled: boolean}} service
++ * @property {{createResponse: (request: import('./request.js').PlanRequest, clientId: string) => Promise<object>, aiEnabled: boolean}} service
+  * @property {import('./ratelimit.js').RateLimiter} limiter
+  * @property {boolean} trustProxy
+  * @property {Set<string>} allowedOrigins
+- * @property {Map<string, {type: string, data: Buffer}>} staticFiles
++ * @property {Map<string, import('./static.js').StaticFile>} staticFiles
+  */
+ 
+ /**
+diff --git a/server/static.js b/server/static.js
+index 36c0705..0acf95a 100644
+--- a/server/static.js
++++ b/server/static.js
+@@ -2,19 +2,43 @@
+  * Static file serving. Every servable file is read into memory once and looked
+  * up by URL path, so no request text ever reaches the file system.
+  */
++import { createHash } from 'node:crypto';
+ import { readFileSync, readdirSync } from 'node:fs';
+ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
++import { gzipSync } from 'node:zlib';
+ import { CACHE_CONTROL_ASSET, CACHE_CONTROL_HTML, MIME_TYPES, SECURITY_HEADERS } from './config.js';
+ import { NotFoundError, ValidationError } from './errors.js';
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ const PUBLIC_DIR = path.join(ROOT, 'public');
+ const SHARED_DIR = path.join(ROOT, 'shared');
++const COMPRESSIBLE = /^(text\/|application\/(javascript|json)|image\/svg)/;
++const MIN_GZIP_BYTES = 1024;
++
++/**
++ * @typedef {object} StaticFile
++ * @property {string} type MIME type
++ * @property {Buffer} data raw bytes
++ * @property {Buffer|null} gzip gzip bytes when compressing helps, else null
++ * @property {string} etag strong validator derived from the content
++ */
++
++/**
++ * Prepare one file once at startup: content hash and, for text, a gzip copy.
++ * @param {string} type
++ * @param {Buffer} data
++ * @returns {StaticFile}
++ */
++function prepareFile(type, data) {
++  const etag = `"${createHash('sha256').update(data).digest('base64url').slice(0, 22)}"`;
++  const packed = COMPRESSIBLE.test(type) && data.length >= MIN_GZIP_BYTES ? gzipSync(data, { level: 9 }) : null;
++  return { type, data, gzip: packed && packed.length < data.length ? packed : null, etag };
++}
+ 
+ /**
+  * Add every servable file under `dir` to `files`, keyed by URL path.
+- * @param {Map<string, {type: string, data: Buffer}>} files
++ * @param {Map<string, StaticFile>} files
+  * @param {{dir: string, prefix: string}} source
+  */
+ function addDirectory(files, { dir, prefix }) {
+@@ -25,7 +49,7 @@ function addDirectory(files, { dir, prefix }) {
+     const full = path.join(entry.parentPath, entry.name);
+     const url = prefix + path.relative(dir, full).split(path.sep).join('/');
+     // eslint-disable-next-line security/detect-non-literal-fs-filename -- path comes from readdir of our own folders
+-    files.set(url, { type, data: readFileSync(full) });
++    files.set(url, prepareFile(type, readFileSync(full)));
+   }
+ }
+ 
+@@ -33,7 +57,7 @@ function addDirectory(files, { dir, prefix }) {
+  * Load every servable file into memory once, keyed by URL path.
+  * @param {string} [publicDir]
+  * @param {string} [sharedDir]
+- * @returns {Map<string, {type: string, data: Buffer}>}
++ * @returns {Map<string, StaticFile>}
+  */
+ export function loadStaticFiles(publicDir = PUBLIC_DIR, sharedDir = SHARED_DIR) {
+   const files = new Map();
+@@ -44,7 +68,7 @@ export function loadStaticFiles(publicDir = PUBLIC_DIR, sharedDir = SHARED_DIR)
+ 
+ /**
+  * Find the file for a request path. Throws 400 for a bad escape, 404 when unknown.
+- * @param {Map<string, {type: string, data: Buffer}>} files
++ * @param {Map<string, StaticFile>} files
+  * @param {string} pathname
+  */
+ export function findStaticFile(files, pathname) {
+@@ -60,17 +84,51 @@ export function findStaticFile(files, pathname) {
+ }
+ 
+ /**
+- * Write a static file response (no body for HEAD).
++ * @param {import('node:http').IncomingMessage} req
++ * @param {StaticFile} file
++ * @returns {boolean} true when the client already holds this exact version
++ */
++function isFresh(req, file) {
++  return String(req.headers['if-none-match'] ?? '')
++    .split(',')
++    .some((tag) => tag.trim() === file.etag);
++}
++
++/**
++ * @param {import('node:http').IncomingMessage} req
++ * @param {StaticFile} file
++ * @returns {Buffer|null} the gzip copy when the client accepts gzip and one exists
++ */
++function gzipBody(req, file) {
++  return /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) ? file.gzip : null;
++}
++
++/**
++ * Write a static file response: 304 when unchanged, gzip when the client accepts it
++ * (no body for HEAD).
+  * @param {import('node:http').IncomingMessage} req
+  * @param {import('node:http').ServerResponse} res
+- * @param {{type: string, data: Buffer}} file
++ * @param {StaticFile} file
+  */
+ export function sendStaticFile(req, res, file) {
+-  res.writeHead(200, {
++  const headers = {
+     ...SECURITY_HEADERS,
+-    'Content-Type': file.type,
+-    'Content-Length': file.data.length,
++    ETag: file.etag,
++    Vary: 'Accept-Encoding',
+     'Cache-Control': file.type.startsWith('text/html') ? CACHE_CONTROL_HTML : CACHE_CONTROL_ASSET,
++  };
++  if (isFresh(req, file)) {
++    res.writeHead(304, headers);
++    res.end();
++    return;
++  }
++  const packed = gzipBody(req, file);
++  const body = packed ?? file.data;
++  res.writeHead(200, {
++    ...headers,
++    'Content-Type': file.type,
++    'Content-Length': body.length,
++    ...(packed ? { 'Content-Encoding': 'gzip' } : {}),
+   });
+-  res.end(req.method === 'HEAD' ? undefined : file.data);
++  res.end(req.method === 'HEAD' ? undefined : body);
+ }
+diff --git a/server/upstream.js b/server/upstream.js
+index b5cf651..c991301 100644
+--- a/server/upstream.js
++++ b/server/upstream.js
+@@ -21,10 +21,10 @@ async function readErrorDetail(response) {
+ }
+ 
+ /**
+- * @param {any} err
++ * @param {unknown} err
+  * @returns {boolean}
+  */
+-const isTimeout = (err) => err?.name === 'TimeoutError' || err?.name === 'AbortError';
++const isTimeout = (err) => err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+ 
+ /**
+  * @typedef {object} FetchOptions
+diff --git a/test/frontend.test.js b/test/frontend.test.js
+new file mode 100644
+index 0000000..f57f3e2
+--- /dev/null
++++ b/test/frontend.test.js
+@@ -0,0 +1,173 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { register } from 'node:module';
++import { pathToFileURL } from 'node:url';
++
++// The page imports '/shared/...' (a URL path in the browser). Map it to the repo folder for Node.
++const sharedRoot = pathToFileURL(new URL('../shared/', import.meta.url).pathname).href;
++const hook = `export const resolve = (specifier, context, next) =>
++  next(specifier.startsWith('/shared/') ? ${JSON.stringify(sharedRoot)} + specifier.slice(8) : specifier, context);`;
++register(`data:text/javascript,${encodeURIComponent(hook)}`);
++
++/** Minimal DOM stand-ins: enough for the page helpers, no browser needed. */
++class FakeNode {
++  constructor(tag) {
++    this.tag = tag;
++    this.attrs = new Map();
++    this.kids = [];
++    this.textContent = '';
++    this.className = '';
++  }
++  setAttribute(key, value) {
++    this.attrs.set(key, value);
++  }
++  append(child) {
++    this.kids.push(child);
++  }
++  replaceChildren() {
++    this.kids = [];
++  }
++}
++
++const storage = new Map();
++const byIdMap = new Map();
++globalThis.document = {
++  createElement: (tag) => new FakeNode(tag),
++  getElementById: (id) => byIdMap.get(id) ?? null,
++};
++globalThis.localStorage = {
++  getItem: (key) => storage.get(key) ?? null,
++  setItem: (key, value) => storage.set(key, value),
++};
++
++const { el, clear, byId } = await import('../public/js/dom.js');
++const { readProfile, saveForm, restoreForm } = await import('../public/js/form-state.js');
++
++test('el builds a node from text, class and plain attributes and appends children', () => {
++  const child = el('span', { text: 'inner' });
++  const node = el('p', { class: 'note', text: 'hello', role: 'status' }, [child, 'tail']);
++  assert.equal(node.tag, 'p');
++  assert.equal(node.className, 'note');
++  assert.equal(node.textContent, 'hello');
++  assert.equal(node.attrs.get('role'), 'status');
++  assert.deepEqual(node.kids, [child, 'tail']);
++  assert.equal(child.textContent, 'inner');
++});
++
++test('el never turns text into markup', () => {
++  const node = el('p', { text: '<img src=x onerror=alert(1)>' });
++  assert.equal(node.textContent, '<img src=x onerror=alert(1)>');
++  assert.equal(node.kids.length, 0);
++});
++
++test('clear removes children and byId finds a node or throws a clear error', () => {
++  const node = el('div', {}, ['a', 'b']);
++  clear(node);
++  assert.deepEqual(node.kids, []);
++  byIdMap.set('present', node);
++  assert.equal(byId('present'), node);
++  assert.throws(() => byId('absent'), /Missing element #absent/);
++});
++
++const profile = {
++  household: { children: true, elderly: false, respiratory: true, pregnant: false },
++  commute: { mode: 'metro', hours: 2 },
++  exercise: { outdoorHours: 1 },
++  home: { windows: 'closed', purifier: true, purifierCadr: 300, cooking: 'induction' },
++};
++
++/** Look up a key without indexing an object by a variable. */
++const pick = (obj, key) => new Map(Object.entries(obj)).get(key);
++
++/** A form whose controls are plain objects, plus a FormData stand-in that reads from it. */
++function makeForm() {
++  const controls = {
++    mode: { value: 'bus' },
++    commuteHours: { value: '1' },
++    exerciseHours: { value: '0.5' },
++    cooking: { value: 'lpg' },
++    windows: { value: 'open' },
++    purifier: { checked: false },
++    cadr: { value: '200' },
++  };
++  const boxes = Object.fromEntries(['children', 'elderly', 'respiratory', 'pregnant'].map((n) => [n, { checked: false }]));
++  return { controls, boxes, elements: { ...controls, namedItem: (name) => pick(boxes, name) } };
++}
++
++globalThis.FormData = class {
++  constructor(form) {
++    this.form = form;
++  }
++  has(name) {
++    const c = pick(this.form.boxes, name) ?? pick(this.form.controls, name);
++    return Boolean(c?.checked);
++  }
++  get(name) {
++    return pick(this.form.controls, name).value;
++  }
++};
++
++test('readProfile reads checkboxes and fields from the form', () => {
++  const form = makeForm();
++  form.boxes.children.checked = true;
++  form.controls.purifier.checked = true;
++  const read = readProfile(form);
++  assert.deepEqual(read.household, { children: true, elderly: false, respiratory: false, pregnant: false });
++  assert.deepEqual(read.commute, { mode: 'bus', hours: '1' });
++  assert.equal(read.home.purifier, true);
++  assert.equal(read.home.cooking, 'lpg');
++});
++
++test('a saved form restores into a fresh form, re-validated', () => {
++  storage.clear();
++  const source = makeForm();
++  source.boxes.children.checked = true;
++  source.boxes.respiratory.checked = true;
++  source.controls.mode.value = 'metro';
++  source.controls.commuteHours.value = '2';
++  source.controls.exerciseHours.value = '1';
++  source.controls.cooking.value = 'induction';
++  source.controls.windows.value = 'closed';
++  source.controls.purifier.checked = true;
++  source.controls.cadr.value = '300';
++  const cityInput = { value: 'Delhi' };
++  saveForm({ form: source, cityInput });
++
++  const target = makeForm();
++  const targetCity = { value: '' };
++  restoreForm({ form: target, cityInput: targetCity });
++  assert.equal(targetCity.value, 'Delhi');
++  assert.equal(target.boxes.children.checked, true);
++  assert.equal(target.boxes.elderly.checked, false);
++  assert.equal(target.controls.mode.value, 'metro');
++  assert.equal(target.controls.cadr.value, '300');
++  assert.equal(target.controls.purifier.checked, true);
++});
++
++test('restore ignores missing, corrupt, invalid or city-less saved state', () => {
++  const key = 'clearair.profile.v2';
++  const city = { value: 'keep' };
++  const form = makeForm();
++  storage.clear();
++  restoreForm({ form, cityInput: city });
++  storage.set(key, '{not json');
++  restoreForm({ form, cityInput: city });
++  storage.set(key, JSON.stringify({ city: 'x', profile: { commute: { mode: 'rocket', hours: 1 } } }));
++  restoreForm({ form, cityInput: city });
++  assert.equal(city.value, 'keep');
++  assert.equal(form.controls.mode.value, 'bus');
++  storage.set(key, JSON.stringify({ city: 42, profile }));
++  restoreForm({ form, cityInput: city });
++  assert.equal(city.value, 'keep');
++  assert.equal(form.controls.mode.value, 'metro');
++  assert.equal(form.controls.cadr.value, '300');
++});
++
++test('saving does not throw when storage is blocked', () => {
++  const original = globalThis.localStorage.setItem;
++  globalThis.localStorage.setItem = () => {
++    throw new Error('blocked');
++  };
++  assert.doesNotThrow(() => saveForm({ form: makeForm(), cityInput: { value: 'Delhi' } }));
++  globalThis.localStorage.setItem = original;
++});
+diff --git a/test/modules.test.js b/test/modules.test.js
+index 17771d0..da0b384 100644
+--- a/test/modules.test.js
++++ b/test/modules.test.js
+@@ -92,11 +92,33 @@ test('static lookup serves known files and rejects bad or unknown paths', () =>
+   );
+   assert.throws(() => findStaticFile(files, '/nope.js'), NotFoundError);
+   const res = fakeRes();
+-  sendStaticFile({ method: 'HEAD' }, res, findStaticFile(files, '/'));
++  sendStaticFile({ method: 'HEAD', headers: {} }, res, findStaticFile(files, '/'));
+   assert.equal(res.body, undefined);
+   assert.equal(res.head.headers['Cache-Control'], 'no-cache');
+ });
+ 
++test('static files: gzip only when accepted, ETag revalidation returns 304', () => {
++  const files = loadStaticFiles();
++  const css = findStaticFile(files, '/styles.css');
++  assert.ok(css.gzip && css.gzip.length < css.data.length);
++  assert.equal(findStaticFile(files, '/img/hero.webp').gzip, null);
++  const plain = fakeRes();
++  sendStaticFile({ method: 'GET', headers: {} }, plain, css);
++  assert.equal(plain.head.headers['Content-Encoding'], undefined);
++  assert.equal(plain.head.headers['Content-Length'], css.data.length);
++  const packed = fakeRes();
++  sendStaticFile({ method: 'GET', headers: { 'accept-encoding': 'gzip, br' } }, packed, css);
++  assert.equal(packed.head.headers['Content-Encoding'], 'gzip');
++  assert.equal(packed.head.headers.Vary, 'Accept-Encoding');
++  const same = fakeRes();
++  sendStaticFile({ method: 'GET', headers: { 'if-none-match': `"x", ${css.etag}` } }, same, css);
++  assert.equal(same.head.status, 304);
++  assert.equal(same.body, undefined);
++  const other = fakeRes();
++  sendStaticFile({ method: 'GET', headers: { 'if-none-match': '"stale"' } }, other, css);
++  assert.equal(other.head.status, 200);
++});
++
+ test('small helpers behave on edge input', () => {
+   assert.equal(hourLabel('2026-11-26T00:00'), '12 AM');
+   assert.equal(hourLabel('2026-11-26T14:00'), '2 PM');

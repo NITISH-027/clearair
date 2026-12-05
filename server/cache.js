@@ -3,7 +3,10 @@
  * requests share one upstream call.
  */
 
-/** TTL cache with a size bound and request coalescing. */
+/**
+ * TTL cache with a size bound and request coalescing.
+ * @template T the cached value type
+ */
 export class TtlCache {
   /**
    * @param {number} ttlMs entry lifetime in milliseconds
@@ -12,14 +15,16 @@ export class TtlCache {
   constructor(ttlMs, maxEntries) {
     this.ttlMs = ttlMs;
     this.maxEntries = maxEntries;
+    /** @type {Map<string, {value: T, expires: number}>} */
     this.map = new Map();
+    /** @type {Map<string, Promise<T>>} */
     this.pending = new Map();
   }
 
   /**
    * @param {string} key
    * @param {number} [now]
-   * @returns {*} the cached value, or undefined
+   * @returns {T|undefined} the cached value, or undefined
    */
   get(key, now = Date.now()) {
     const hit = this.map.get(key);
@@ -33,12 +38,13 @@ export class TtlCache {
 
   /**
    * @param {string} key
-   * @param {*} value
+   * @param {T} value
    * @param {number} [now]
    */
   set(key, value, now = Date.now()) {
     this.map.delete(key);
-    if (this.map.size >= this.maxEntries) this.map.delete(this.map.keys().next().value);
+    const oldest = this.map.keys().next().value;
+    if (this.map.size >= this.maxEntries && oldest !== undefined) this.map.delete(oldest);
     this.map.set(key, { value, expires: now + this.ttlMs });
   }
 
@@ -46,9 +52,9 @@ export class TtlCache {
    * Return the cached value, or run `loader` once and cache its result.
    * `shouldCache(value)` can veto caching (for example degraded results).
    * @param {string} key
-   * @param {() => Promise<*>} loader
-   * @param {(value: *) => boolean} [shouldCache]
-   * @returns {Promise<*>}
+   * @param {() => Promise<T>} loader
+   * @param {(value: T) => boolean} [shouldCache]
+   * @returns {Promise<T>}
    */
   async getOrLoad(key, loader, shouldCache = () => true) {
     const cached = this.get(key);

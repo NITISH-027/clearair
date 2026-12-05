@@ -4,7 +4,18 @@
  */
 import { validateCity, validateProfile } from '/shared/validate.js';
 
-/** @typedef {HTMLFormElement & {elements: any}} PlanForm the plan form, whose named controls are read as properties */
+/**
+ * @typedef {object} PlanControls the named controls of the plan form
+ * @property {HTMLSelectElement} mode
+ * @property {HTMLInputElement} commuteHours
+ * @property {HTMLInputElement} exerciseHours
+ * @property {HTMLSelectElement} cooking
+ * @property {HTMLInputElement & RadioNodeList} windows
+ * @property {HTMLInputElement} purifier
+ * @property {HTMLInputElement} cadr
+ * @property {HTMLInputElement} useAi
+ */
+/** @typedef {HTMLFormElement & {elements: HTMLFormControlsCollection & PlanControls}} PlanForm the plan form, whose named controls are read as properties */
 
 const STORAGE_KEY = 'clearair.profile.v2';
 const HOUSEHOLD_FIELDS = ['children', 'elderly', 'respiratory', 'pregnant'];
@@ -12,7 +23,7 @@ const HOUSEHOLD_FIELDS = ['children', 'elderly', 'respiratory', 'pregnant'];
 /**
  * Read the profile fields from the form (values are still unvalidated).
  * @param {PlanForm} form
- * @returns {object}
+ * @returns {Record<string, unknown>}
  */
 export function readProfile(form) {
   const data = new FormData(form);
@@ -53,7 +64,8 @@ function loadSaved() {
  * @param {import('/shared/types.js').Profile} p validated profile
  */
 function fillForm(form, p) {
-  for (const [name, checked] of Object.entries(p.household)) form.elements.namedItem(name).checked = checked;
+  for (const [name, checked] of Object.entries(p.household))
+    /** @type {HTMLInputElement} */ (form.elements.namedItem(name)).checked = checked;
   form.elements.mode.value = p.commute.mode;
   form.elements.commuteHours.value = String(p.commute.hours);
   form.elements.exerciseHours.value = String(p.exercise.outdoorHours);

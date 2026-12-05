@@ -207,3 +207,11 @@ test('withRetry uses a real timer by default', async () => {
   assert.equal(calls, 2);
   assert.ok(Date.now() - started >= 1);
 });
+
+test('RateLimiter evicts the oldest keys and keeps limits on newer keys', () => {
+  const rl = new RateLimiter(1_000_000, 2);
+  for (let i = 0; i < 5; i += 1) rl.allow(`k${i}`, 1, 0);
+  assert.ok(rl.hits.size <= 3);
+  assert.equal(rl.hits.has('k0'), false);
+  assert.equal(rl.allow('k4', 1, 1), false, 'a recent key is still limited');
+});

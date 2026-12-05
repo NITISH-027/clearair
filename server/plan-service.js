@@ -31,8 +31,8 @@ const FALLBACK_LABELS = new Map(
  * @property {Record<string, string|undefined>} env
  * @property {(ms: number) => Promise<void>} [sleep]
  * @property {() => number} [random]
- * @property {import('./cache.js').TtlCache} airCache
- * @property {import('./cache.js').TtlCache} aiCache
+ * @property {import('./cache.js').TtlCache<import('../shared/types.js').AirData>} airCache
+ * @property {import('./cache.js').TtlCache<import('../shared/types.js').AiBlock>} aiCache
  * @property {import('./ratelimit.js').RateLimiter} aiLimiter
  * @property {import('./air.js').AirDeps} airDeps
  * @property {boolean} aiEnabled
@@ -42,12 +42,13 @@ const FALLBACK_LABELS = new Map(
  * The `ai` block of the response when the rule-based plan is used instead.
  * @param {string} reason
  * @param {{notice?: string, detail?: string}} [extra]
+ * @returns {import('../shared/types.js').FallbackAiBlock}
  */
 function fallback(reason, { notice, detail } = {}) {
   return {
     source: 'fallback',
     reason,
-    label: FALLBACK_LABELS.get(reason),
+    label: /** @type {string} */ (FALLBACK_LABELS.get(reason)),
     ...(notice ? { notice } : {}),
     ...(detail ? { detail } : {}),
   };
@@ -57,6 +58,7 @@ function fallback(reason, { notice, detail } = {}) {
  * Ask Gemini; any failure becomes a fallback block. The reason is logged, never the key.
  * @param {ServiceDeps} deps
  * @param {{facts: object, notes: string}} input
+ * @returns {Promise<import('../shared/types.js').GeminiAiBlock|import('../shared/types.js').FallbackAiBlock>}
  */
 async function askGemini(deps, { facts, notes }) {
   try {
@@ -92,6 +94,7 @@ async function aiFor(deps, { plan, air, profile, notes, clientId }) {
  * Choose the `ai` block: off, not configured, or a Gemini attempt.
  * @param {ServiceDeps} deps
  * @param {{plan: import('../shared/types.js').Plan, air: import('../shared/types.js').AirData, request: import('./request.js').PlanRequest, clientId: string}} input
+ * @returns {Promise<import('../shared/types.js').AiBlock>}
  */
 async function chooseAi(deps, { plan, air, request, clientId }) {
   if (!request.useAi) return { source: 'off', label: AI_OFF_LABEL };

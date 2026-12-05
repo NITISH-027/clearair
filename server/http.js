@@ -25,7 +25,7 @@ export function sendJson(res, { status, body, headers = {} }) {
  * Collect body chunks, rejecting once the size cap is passed.
  * @param {import('node:http').IncomingMessage} req
  * @param {number} maxBytes
- * @param {{resolve: Function, reject: Function}} settle
+ * @param {{resolve: (value: unknown) => void, reject: (reason: Error) => void}} settle
  */
 function collectBody(req, maxBytes, { resolve, reject }) {
   let size = 0;
@@ -48,7 +48,7 @@ function collectBody(req, maxBytes, { resolve, reject }) {
     try {
       resolve(parseJson(Buffer.concat(chunks)));
     } catch (err) {
-      reject(err);
+      reject(/** @type {Error} */ (err));
     }
   });
   req.on('error', () => reject(new HttpError(400, 'bad_request', 'Could not read the request.')));

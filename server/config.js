@@ -4,6 +4,18 @@
  */
 
 export const DEFAULT_PORT = 8080;
+const MAX_PORT = 65535;
+
+/**
+ * Read a listening port from an environment value. Anything that is not a whole
+ * number from 1 to 65535 falls back to the default.
+ * @param {string|undefined} value
+ * @returns {number}
+ */
+export function parsePort(value) {
+  const port = Number(value);
+  return Number.isInteger(port) && port >= 1 && port <= MAX_PORT ? port : DEFAULT_PORT;
+}
 
 /** Log level ordering; `silent` turns logging off. */
 export const LOG_LEVELS = new Map([

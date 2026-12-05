@@ -49,15 +49,16 @@ shared/                   code that runs in the browser and on the server
   constants.js            AQI breakpoints, exposure coefficients, limits (with units and sources)
   aqi.js                  PM2.5 <-> AQI conversion and categories
   exposure.js             daily PM2.5 inhalation model
-  actions.js              the rule-based action catalogue
+  actions.js              the rule-based action catalogue (sections, typedefs); the actions live in actions/routine.js, indoor.js, swaps.js, care.js
   planner.js              builds the plan from a profile and the air data
   validate.js, sanitize.js, util.js
+  types.js                shared JSDoc types (profile, air, plan, response, Gemini block)
 public/                   the page (index.html, styles.css, img/)
   js/app.js               page controller
   js/form-state.js        read, save and restore the form
   js/api.js, dom.js       server calls, tiny DOM helper
   js/render.js, render-forecast.js, render-method.js   results rendering
-test/                     Node test runner suites
+test/                     Node test runner suites (fake-dom.js is the stand-in browser for the page tests)
 ```
 
 ## Rubric mapping
@@ -68,7 +69,7 @@ test/                     Node test runner suites
 | Code quality | Small single-purpose ES modules (`server/`, `shared/`, `public/js/`), no runtime dependencies, pure planning and model code separated from I/O, JSDoc and cited formulas, ESLint with strict complexity rules (complexity 8, cognitive complexity 10, 35 lines per function, depth 3, 3 parameters) plus `eslint-plugin-sonarjs`, Prettier, `tsc --checkJs` with 0 errors, structured logger and one central error handler |
 | Security | Strict CSP, CORS allowlist, per-route input validation and body cap, rate limits (plan 20/min, Gemini 8/min per client), prompt-injection defense, key only in env and header, `.env.example`, `.gitignore`, ESLint security plugin and Semgrep clean, `npm audit` 0 |
 | Efficiency | 15 min TTL caches with in-flight de-duplication for AQI fetches and identical Gemini requests, preloaded static files, no runtime dependencies, repo well under 1 MB |
-| Testing | 136 tests (unit, HTTP integration and page helpers) using the Node test runner, coverage gate in CI |
+| Testing | 158 tests (unit, HTTP integration and the browser modules against a fake DOM) using the Node test runner, coverage gate in CI |
 | Accessibility | Semantic landmarks, labelled fields, visible 3 px focus ring, text contrast 7:1 or better for body and muted text (measured), control borders 3:1, live region for results, reduced-motion support, decorative art hidden from screen readers, works without a mouse; axe 0 violations, Lighthouse 100 |
 
 ## Gemini pipeline (`server/ai-plan.js`, with `ai-config.js`, `ai-prompt.js`, `ai-validate.js`)
@@ -105,9 +106,9 @@ AQI uses the US EPA PM2.5 breakpoint table (2024 revision). PM2.5 above the top 
 
 | Route | Notes |
 | --- | --- |
-| `GET /healthz` | `{ok:true}` |
+| `GET /healthz` | `{ok:true}`; GET and HEAD only, other methods get 405 |
 | `GET /api/config` | `{aiEnabled}` |
-| `POST /api/plan` | Body `{city \| lat+lon \| aqi, profile, notes?, useAi?}` returns `{air, plan, ai}`. Validated, 8 KB body cap, 20/min per client, Gemini 8/min per client. Errors are `{error:{code,message}}` with 400, 403 (origin not allowed), 404, 405, 413, 415, 429 or 502 |
+| `POST /api/plan` | Body `{city \| lat+lon \| aqi, profile, notes?, useAi?}` returns `{air, plan, ai}`. Validated, 8 KB body cap, 20/min per client, Gemini 8/min per client. Errors are `{error, message}` (`error` is a stable code such as `bad_city`) with 400, 403 (origin not allowed), 404, 405, 413, 415, 429 or 502 |
 
 ## Run locally
 
@@ -118,7 +119,7 @@ npm start            # http://localhost:8080
 npm run check        # lint + type check + format check + tests with coverage gate
 ```
 
-Windows PowerShell: `$env:GEMINI_API_KEY = "..."` then `npm start`. The server reads environment variables only; `.env.example` lists the names (`GEMINI_API_KEY`, `GEMINI_MODEL`, `PORT`, `TRUST_PROXY`, `ALLOWED_ORIGINS`) and is not loaded automatically.
+Windows PowerShell: `$env:GEMINI_API_KEY = "..."` then `npm start`. The server reads environment variables only; `.env.example` lists the names (`GEMINI_API_KEY`, `GEMINI_MODEL`, `PORT`, `TRUST_PROXY`, `ALLOWED_ORIGINS`) and is not loaded automatically. An invalid `PORT` falls back to 8080, and the server closes cleanly on SIGTERM or SIGINT.
 
 If the page shows the rule-based fallback while AI is ticked, the banner and the server log (`gemini_fallback`) print the reason and Google's error. Set `GEMINI_MODEL` if the model name is rejected.
 
@@ -145,7 +146,7 @@ npm run typecheck       # tsc --noEmit --allowJs --checkJs: 0 errors
 npm run format:check    # Prettier
 semgrep --config p/javascript --metrics off .   # 0 findings (68 rules)
 npm audit               # 0 vulnerabilities
-npm run test:coverage   # 136 tests; 100% lines, 97.8% branches, 99.6% functions
+npm run test:coverage   # 158 tests; 100% lines, 97.9% branches, 99.7% functions
 ```
 
 CI (`.github/workflows/ci.yml`) runs lint, type check, format check, `npm audit`, Semgrep, tests with coverage thresholds, and a Docker build.
@@ -155,4 +156,5 @@ CI (`.github/workflows/ci.yml`) runs lint, type check, format check, `npm audit`
 - The Gemini path is covered by tests with a fake `fetch` (valid, malformed, timeout, error, injection, model fallback) and was also run live on 26 Nov 2026 with `gemini-3.5-flash-lite`. Google renames models often, so set `GEMINI_MODEL` if the default stops working.
 - Air data comes from Open-Meteo (modelled CAMS data, not a ground monitor). If it is down the API returns 502 with a clear message.
 - Rate limits and caches are in memory, per process.
-- Static files are served from memory with a content ETag (304 when unchanged) and gzip for text files. Only the form-state and DOM helpers of the browser code have unit tests; the rest of the page code is checked by hand and by the accessibility tests on the markup.
+- Static files are served from memory with a content ETag (304 when unchanged) and gzip for text files.
+- All seven browser modules are unit tested against a small fake DOM and counted by the coverage gate. No real browser or visual test is run, so layout is checked by hand.
