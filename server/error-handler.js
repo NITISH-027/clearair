@@ -15,7 +15,7 @@ import { logger } from './logger.js';
  */
 export function handleError(res, err) {
   const known = err instanceof HttpError;
-  if (!known) logger.error('unhandled_error', { name: /** @type {any} */ (err)?.name });
+  if (!known) logger.error('unhandled_error', { name: err instanceof Error ? err.name : typeof err });
   const status = known ? err.status : 500;
   sendJson(res, {
     status,

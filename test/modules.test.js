@@ -92,9 +92,31 @@ test('static lookup serves known files and rejects bad or unknown paths', () => 
   );
   assert.throws(() => findStaticFile(files, '/nope.js'), NotFoundError);
   const res = fakeRes();
-  sendStaticFile({ method: 'HEAD' }, res, findStaticFile(files, '/'));
+  sendStaticFile({ method: 'HEAD', headers: {} }, res, findStaticFile(files, '/'));
   assert.equal(res.body, undefined);
   assert.equal(res.head.headers['Cache-Control'], 'no-cache');
+});
+
+test('static files: gzip only when accepted, ETag revalidation returns 304', () => {
+  const files = loadStaticFiles();
+  const css = findStaticFile(files, '/styles.css');
+  assert.ok(css.gzip && css.gzip.length < css.data.length);
+  assert.equal(findStaticFile(files, '/img/hero.webp').gzip, null);
+  const plain = fakeRes();
+  sendStaticFile({ method: 'GET', headers: {} }, plain, css);
+  assert.equal(plain.head.headers['Content-Encoding'], undefined);
+  assert.equal(plain.head.headers['Content-Length'], css.data.length);
+  const packed = fakeRes();
+  sendStaticFile({ method: 'GET', headers: { 'accept-encoding': 'gzip, br' } }, packed, css);
+  assert.equal(packed.head.headers['Content-Encoding'], 'gzip');
+  assert.equal(packed.head.headers.Vary, 'Accept-Encoding');
+  const same = fakeRes();
+  sendStaticFile({ method: 'GET', headers: { 'if-none-match': `"x", ${css.etag}` } }, same, css);
+  assert.equal(same.head.status, 304);
+  assert.equal(same.body, undefined);
+  const other = fakeRes();
+  sendStaticFile({ method: 'GET', headers: { 'if-none-match': '"stale"' } }, other, css);
+  assert.equal(other.head.status, 200);
 });
 
 test('small helpers behave on edge input', () => {

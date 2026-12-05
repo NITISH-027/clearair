@@ -10,11 +10,11 @@ import { findStaticFile, sendStaticFile } from './static.js';
 
 /**
  * @typedef {object} RouteContext
- * @property {{createResponse: Function, aiEnabled: boolean}} service
+ * @property {{createResponse: (request: import('./request.js').PlanRequest, clientId: string) => Promise<object>, aiEnabled: boolean}} service
  * @property {import('./ratelimit.js').RateLimiter} limiter
  * @property {boolean} trustProxy
  * @property {Set<string>} allowedOrigins
- * @property {Map<string, {type: string, data: Buffer}>} staticFiles
+ * @property {Map<string, import('./static.js').StaticFile>} staticFiles
  */
 
 /**

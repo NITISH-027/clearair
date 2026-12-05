@@ -21,10 +21,10 @@ async function readErrorDetail(response) {
 }
 
 /**
- * @param {any} err
+ * @param {unknown} err
  * @returns {boolean}
  */
-const isTimeout = (err) => err?.name === 'TimeoutError' || err?.name === 'AbortError';
+const isTimeout = (err) => err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
 
 /**
  * @typedef {object} FetchOptions

@@ -2,19 +2,43 @@
  * Static file serving. Every servable file is read into memory once and looked
  * up by URL path, so no request text ever reaches the file system.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { CACHE_CONTROL_ASSET, CACHE_CONTROL_HTML, MIME_TYPES, SECURITY_HEADERS } from './config.js';
 import { NotFoundError, ValidationError } from './errors.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const SHARED_DIR = path.join(ROOT, 'shared');
+const COMPRESSIBLE = /^(text\/|application\/(javascript|json)|image\/svg)/;
+const MIN_GZIP_BYTES = 1024;
+
+/**
+ * @typedef {object} StaticFile
+ * @property {string} type MIME type
+ * @property {Buffer} data raw bytes
+ * @property {Buffer|null} gzip gzip bytes when compressing helps, else null
+ * @property {string} etag strong validator derived from the content
+ */
+
+/**
+ * Prepare one file once at startup: content hash and, for text, a gzip copy.
+ * @param {string} type
+ * @param {Buffer} data
+ * @returns {StaticFile}
+ */
+function prepareFile(type, data) {
+  const etag = `"${createHash('sha256').update(data).digest('base64url').slice(0, 22)}"`;
+  const packed = COMPRESSIBLE.test(type) && data.length >= MIN_GZIP_BYTES ? gzipSync(data, { level: 9 }) : null;
+  return { type, data, gzip: packed && packed.length < data.length ? packed : null, etag };
+}
 
 /**
  * Add every servable file under `dir` to `files`, keyed by URL path.
- * @param {Map<string, {type: string, data: Buffer}>} files
+ * @param {Map<string, StaticFile>} files
  * @param {{dir: string, prefix: string}} source
  */
 function addDirectory(files, { dir, prefix }) {
@@ -25,7 +49,7 @@ function addDirectory(files, { dir, prefix }) {
     const full = path.join(entry.parentPath, entry.name);
     const url = prefix + path.relative(dir, full).split(path.sep).join('/');
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- path comes from readdir of our own folders
-    files.set(url, { type, data: readFileSync(full) });
+    files.set(url, prepareFile(type, readFileSync(full)));
   }
 }
 
@@ -33,7 +57,7 @@ function addDirectory(files, { dir, prefix }) {
  * Load every servable file into memory once, keyed by URL path.
  * @param {string} [publicDir]
  * @param {string} [sharedDir]
- * @returns {Map<string, {type: string, data: Buffer}>}
+ * @returns {Map<string, StaticFile>}
  */
 export function loadStaticFiles(publicDir = PUBLIC_DIR, sharedDir = SHARED_DIR) {
   const files = new Map();
@@ -44,7 +68,7 @@ export function loadStaticFiles(publicDir = PUBLIC_DIR, sharedDir = SHARED_DIR) 
 
 /**
  * Find the file for a request path. Throws 400 for a bad escape, 404 when unknown.
- * @param {Map<string, {type: string, data: Buffer}>} files
+ * @param {Map<string, StaticFile>} files
  * @param {string} pathname
  */
 export function findStaticFile(files, pathname) {
@@ -60,17 +84,51 @@ export function findStaticFile(files, pathname) {
 }
 
 /**
- * Write a static file response (no body for HEAD).
+ * @param {import('node:http').IncomingMessage} req
+ * @param {StaticFile} file
+ * @returns {boolean} true when the client already holds this exact version
+ */
+function isFresh(req, file) {
+  return String(req.headers['if-none-match'] ?? '')
+    .split(',')
+    .some((tag) => tag.trim() === file.etag);
+}
+
+/**
+ * @param {import('node:http').IncomingMessage} req
+ * @param {StaticFile} file
+ * @returns {Buffer|null} the gzip copy when the client accepts gzip and one exists
+ */
+function gzipBody(req, file) {
+  return /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) ? file.gzip : null;
+}
+
+/**
+ * Write a static file response: 304 when unchanged, gzip when the client accepts it
+ * (no body for HEAD).
  * @param {import('node:http').IncomingMessage} req
  * @param {import('node:http').ServerResponse} res
- * @param {{type: string, data: Buffer}} file
+ * @param {StaticFile} file
  */
 export function sendStaticFile(req, res, file) {
-  res.writeHead(200, {
+  const headers = {
     ...SECURITY_HEADERS,
-    'Content-Type': file.type,
-    'Content-Length': file.data.length,
+    ETag: file.etag,
+    Vary: 'Accept-Encoding',
     'Cache-Control': file.type.startsWith('text/html') ? CACHE_CONTROL_HTML : CACHE_CONTROL_ASSET,
+  };
+  if (isFresh(req, file)) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  const packed = gzipBody(req, file);
+  const body = packed ?? file.data;
+  res.writeHead(200, {
+    ...headers,
+    'Content-Type': file.type,
+    'Content-Length': body.length,
+    ...(packed ? { 'Content-Encoding': 'gzip' } : {}),
   });
-  res.end(req.method === 'HEAD' ? undefined : file.data);
+  res.end(req.method === 'HEAD' ? undefined : body);
 }

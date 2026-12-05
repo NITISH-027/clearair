@@ -6,6 +6,7 @@ import { buildPlan } from '../shared/planner.js';
 import { DEFAULT_MODEL } from './ai-config.js';
 import { aiCacheKey, buildFacts } from './ai-prompt.js';
 import { generateAiPlan } from './ai-plan.js';
+import { AiError } from './errors.js';
 import { loadAir } from './air.js';
 import { TtlCache } from './cache.js';
 import { AI_LIMIT_PER_MINUTE, CACHE_MAX_ENTRIES, CACHE_TTL_MS, RATE_WINDOW_MS } from './config.js';
@@ -63,9 +64,9 @@ async function askGemini(deps, { facts, notes }) {
     const result = await generateAiPlan({ fetchImpl, env, facts, notes, sleep, random });
     return { source: 'gemini', model: result.model, summary: result.summary, steps: result.steps };
   } catch (error) {
-    const err = /** @type {any} */ (error);
-    logger.warn('gemini_fallback', { code: err.code, detail: err.detail });
-    return fallback(err.code, { detail: err.detail });
+    const { code, detail } = error instanceof AiError ? error : { code: 'api_error', detail: '' };
+    logger.warn('gemini_fallback', { code, detail });
+    return fallback(code, { detail });
   }
 }
 
