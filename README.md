@@ -1,8 +1,16 @@
-# ClearAir: urban air quality assistant
+# ClearAir — Gemini-Powered Urban Air Quality Assistant
 
-PromptWars Challenge 6 — Urban Air Quality Assistant built for severe winter smog.
+Built for **PromptWars (Societal Benefit)**: acting as a practical bridge between everyday human intent and complex environmental/exposure science to turn messy, real-world inputs into structured, verified, health-protective actions during severe winter smog.
 
-ClearAir reads live air quality for a city or GPS coordinates (with a manual AQI fallback), takes a short household and routine profile, and generates an actionable plan across **daily routine**, **indoor air**, **lower-emission swaps**, and **sensitive-group care**. Every step explains *why* it helps, and an explicit mass-balance inhalation model quantifies how many micrograms of PM2.5 each choice avoids. An optional Google Gemini layer rewrites the plan in tailored plain language; if Gemini is disabled, rate-limited, or unavailable, ClearAir displays a clearly labelled rule-based plan.
+## Why ClearAir (Societal Benefit & Problem Alignment)
+
+Urban winter smog forces millions of households to make daily decisions about commutes, children's outdoor play, cooking, and indoor ventilation without clear, personalised guidance. Raw AQI numbers alone do not tell a family what to change today or how much each step actually reduces what they breathe.
+
+ClearAir bridges **unstructured human context + live environmental data + exposure physics + Gemini structured outputs**:
+
+- **Messy real-world inputs:** Accepts natural-language daily notes (e.g., *"I walk my dog at 6 AM and my mother uses a nebuliser"*), partial city names or device GPS coordinates (with manual AQI fallback), household vulnerabilities (children, older adults, asthma/lung/heart conditions, pregnancy), commute mode/duration, outdoor exercise, cooking fuel, window habits, and purifier CADR.
+- **Complex underlying systems:** Fetches live and 24-hour hourly Open-Meteo CAMS air-quality forecasts (`server/air.js`), converts PM2.5/AQI using US EPA 2024 breakpoints (`shared/aqi.js`), locates the cleanest 2-hour daytime window (`shared/planner.js`), and runs a literature-backed single-zone mass-balance PM2.5 inhalation model (`shared/exposure.js`).
+- **Structured, verified, protective actions:** Uses Google Gemini (`responseSchema` JSON mode) to rewrite guidance around the user's real day, strictly validated against schema/length/markup rules (`server/ai-validate.js`) and backed by a deterministic, labelled rule-based plan (`shared/actions/*.js`) whenever Gemini is off, rate-limited, or unavailable. Every action explains *why* it helps and quantifies daily PM2.5 dose avoided against the WHO 24-hour guideline.
 
 ## Architecture
 
@@ -26,7 +34,7 @@ flowchart LR
 
 | Dimension | How it is implemented & verified |
 | --- | --- |
-| **Problem statement alignment** | Actionable recommendations across routine, indoor air, lower-emission swaps, and sensitive-member care (`shared/actions/*.js`, `shared/planner.js`). Tailored by city, GPS coordinates, or manual AQI, plus children, older adults, asthma/heart/lung conditions, pregnancy, commute mode/hours, outdoor exercise, cooking fuel, windows, and purifier CADR. Each choice includes a *Why* explanation and modelled PM2.5 dose reduction (`shared/exposure.js`). |
+| **Problem statement alignment** | **Societal benefit bridge from messy inputs to verified actions:** Converts unstructured free-text daily notes, city/GPS/manual AQI, household health sensitivities (children, older adults, asthma/lung/heart conditions, pregnancy), commute, cooking fuel, windows, and purifier CADR into structured, verified actions across routine, indoor air, lower-emission swaps, and care (`shared/actions/*.js`, `shared/planner.js`, `server/ai-plan.js`). Every action includes a *Why* explanation and quantified PM2.5 dose reduction (`shared/exposure.js`). |
 | **Code quality** | Zero-runtime-dependency ES modules separated into `server/`, `shared/`, and `public/js/`. Pure domain logic (`shared/`) is isolated from HTTP/API I/O (`server/`). Enforced by ESLint (`complexity <= 8`, `sonarjs/cognitive-complexity <= 10`, `max-lines-per-function <= 35`, `max-depth <= 3`, `max-params <= 3`, `eslint-plugin-sonarjs`), TypeScript `tsc --checkJs` (`strict: true`, 0 errors), Prettier LF formatting (`.gitattributes` + `.editorconfig`), structured JSON logging (`server/logger.js`), and centralized error mapping (`server/error-handler.js`). |
 | **Security** | Strict CSP (`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, COOP/CORP. CORS allowlist (`server/security.js`) validates `http:`/`https:` origins and non-empty `Host`. Exact `application/json` content-type check, upfront `Content-Length` + 8 KB streaming cap (`server/http.js`), safe URL parsing (`server/routes.js`), fixed-window rate limits (20/min plan, 8/min AI) with `net.isIP`-checked `X-Forwarded-For` when `TRUST_PROXY=1`. Prompt-injection filtering (`shared/sanitize.js`), `x-goog-api-key` header only, `eslint-plugin-security`, Semgrep (`p/javascript`), and `npm audit` (0 vulnerabilities). |
 | **Efficiency** | 15-minute bounded `TtlCache` with in-flight request coalescing for Open-Meteo lookups and identical Gemini requests (`server/cache.js`), preloaded in-memory static files with SHA-256 ETag (`304`) and gzip compression (`server/static.js`), zero runtime dependencies. |
