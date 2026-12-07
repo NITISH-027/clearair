@@ -124,6 +124,9 @@ test('small helpers behave on edge input', () => {
   assert.equal(hourLabel('2026-11-26T00:00'), '12 AM');
   assert.equal(hourLabel('2026-11-26T14:00'), '2 PM');
   assert.equal(hourLabel('2026-11-26Txx:00'), '');
+  assert.equal(hourLabel(''), '');
+  assert.equal(hourLabel('short'), '');
+  assert.equal(hourLabel('2026-11-26T25:00'), '');
   assert.equal(round1(1.26), 1.3);
   assert.deepEqual([{}, [], null, 'x'].map(isPlainObject), [true, false, false, false]);
   assert.equal(pm25ToAqi(1000), 500);

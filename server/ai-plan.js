@@ -164,10 +164,11 @@ function toAiError(err) {
 function resolveSettings(options) {
   const { fetchImpl, env, facts, notes, sleep, random } = options;
   const primary = env.GEMINI_MODEL || DEFAULT_MODEL;
-  if (!MODEL_NAME.test(primary)) throw new AiError('api_error', 'invalid model name');
+  if (!MODEL_NAME.test(primary) || primary.includes('..')) throw new AiError('api_error', 'invalid model name');
+  const apiKey = (env.GEMINI_API_KEY ?? '').trim();
   const settings = {
     fetchImpl,
-    initFor: requestBuilder(buildPrompt(facts, notes), /** @type {string} */ (env.GEMINI_API_KEY)),
+    initFor: requestBuilder(buildPrompt(facts, notes), apiKey),
     deadline: Date.now() + (options.budgetMs ?? AI_BUDGET_MS),
     timeoutMs: options.timeoutMs ?? AI_TIMEOUT_MS,
     attempts: options.attempts ?? AI_ATTEMPTS,

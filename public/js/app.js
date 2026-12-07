@@ -9,6 +9,7 @@ import { byId, clear } from './dom.js';
 import { readProfile, restoreForm, saveForm } from './form-state.js';
 
 const FIX_FIELD_MESSAGE = 'Please fix the highlighted field.';
+const ARIA_INVALID = 'aria-invalid';
 const GEOLOCATION_OPTIONS = { timeout: 10000, maximumAge: 600000 };
 
 /**
@@ -16,23 +17,23 @@ const GEOLOCATION_OPTIONS = { timeout: 10000, maximumAge: 600000 };
  * @param {Pick<Document, 'getElementById'>} doc
  */
 function lookup(doc) {
-  /** @type {<T extends HTMLElement = HTMLElement>(id: string) => T} */
+  /** @param {string} id */
   const get = (id) => byId(id, doc);
   return {
     form: /** @type {import('./form-state.js').PlanForm} */ (/** @type {unknown} */ (get('plan-form'))),
     statusEl: get('status'),
     results: get('results'),
     resultsBody: get('results-body'),
-    submitBtn: get('submit'),
-    locateBtn: get('locate'),
-    cityInput: get('city'),
+    submitBtn: /** @type {HTMLButtonElement} */ (get('submit')),
+    locateBtn: /** @type {HTMLButtonElement} */ (get('locate')),
+    cityInput: /** @type {HTMLInputElement} */ (get('city')),
     cityError: get('city-error'),
-    aqiInput: get('manual-aqi'),
+    aqiInput: /** @type {HTMLInputElement} */ (get('manual-aqi')),
     aqiError: get('aqi-error'),
     routineError: get('routine-error'),
     cadrField: get('cadr-field'),
     cadrError: get('cadr-error'),
-    notesInput: get('notes'),
+    notesInput: /** @type {HTMLTextAreaElement} */ (get('notes')),
     notesCount: get('notes-count'),
     aiToggle: get('ai-toggle'),
   };
@@ -65,8 +66,8 @@ function showError(node, input, message) {
   node.textContent = message ?? '';
   node.hidden = !message;
   if (input) {
-    if (message) input.setAttribute('aria-invalid', 'true');
-    else input.removeAttribute('aria-invalid');
+    if (message) input.setAttribute(ARIA_INVALID, 'true');
+    else input.removeAttribute(ARIA_INVALID);
   }
 }
 
@@ -76,8 +77,8 @@ function showError(node, input, message) {
  * @param {boolean} busy
  */
 function setBusy(ui, busy) {
-  /** @type {HTMLButtonElement} */ (ui.submitBtn).disabled = busy;
-  /** @type {HTMLButtonElement} */ (ui.locateBtn).disabled = busy;
+  ui.submitBtn.disabled = busy;
+  ui.locateBtn.disabled = busy;
 }
 
 /** @param {Ui} ui */
@@ -103,7 +104,21 @@ function show(ui, result) {
   ui.resultsBody.append(renderResults(result));
   ui.results.hidden = false;
   ui.results.focus({ preventScroll: true });
-  ui.results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  ui.results.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
+/**
+ * Map a profile validation error message to its inline error element and input.
+ * @param {Ui} ui
+ * @param {string} message
+ * @returns {{node: HTMLElement, input: HTMLInputElement}}
+ */
+function profileErrorTarget(ui, message) {
+  const { elements } = ui.form;
+  if (message.startsWith('Purifier')) return { node: ui.cadrError, input: elements.cadr };
+  if (message.startsWith('Outdoor')) return { node: ui.routineError, input: elements.exerciseHours };
+  return { node: ui.routineError, input: elements.commuteHours };
 }
 
 /**
@@ -112,12 +127,16 @@ function show(ui, result) {
  * @returns {import('/shared/types.js').Profile|null}
  */
 function checkedProfile(ui) {
-  ui.routineError.hidden = true;
-  showError(ui.cadrError, null, '');
+  const { elements } = ui.form;
+  showError(ui.routineError, elements.commuteHours, '');
+  elements.exerciseHours.removeAttribute(ARIA_INVALID);
+  showError(ui.cadrError, elements.cadr, '');
   const profile = validateProfile(readProfile(ui.form));
   if (profile.ok) return /** @type {import('/shared/types.js').Profile} */ (profile.value);
   const message = profile.errors[0];
-  showError(message.startsWith('Purifier') ? ui.cadrError : ui.routineError, null, message);
+  const { node, input } = profileErrorTarget(ui, message);
+  showError(node, input, message);
+  input.focus();
   setStatus(ui, FIX_FIELD_MESSAGE, true);
   return null;
 }
@@ -138,9 +157,9 @@ async function run(ui, where) {
     useAi && !ui.aiToggle.hidden ? 'Reading the air and asking Gemini for your plan...' : 'Reading the air and building your plan...',
   );
   try {
-    const result = await fetchPlan({ ...where, profile, notes: /** @type {HTMLTextAreaElement} */ (ui.notesInput).value, useAi });
+    const result = await fetchPlan({ ...where, profile, notes: ui.notesInput.value, useAi });
     show(ui, result);
-    saveForm({ form: ui.form, cityInput: /** @type {HTMLInputElement} */ (ui.cityInput) });
+    saveForm({ form: ui.form, cityInput: ui.cityInput });
     const placeName = result.air.place ? result.air.place.name : 'your reading';
     setStatus(ui, `Plan ready for ${placeName}. AQI ${result.plan.aqi}, ${result.plan.category}.`);
   } catch (err) {
@@ -151,12 +170,21 @@ async function run(ui, where) {
 }
 
 /**
+ * Ensure a collapsed parent <details> is opened before focusing a field inside it.
+ * @param {HTMLElement} input
+ */
+function openParentDetails(input) {
+  const details = /** @type {HTMLDetailsElement|null} */ (input.closest?.('details') ?? null);
+  if (details) details.open = true;
+}
+
+/**
  * Handle a typed AQI. Returns true when the field was used (valid or not).
  * @param {Ui} ui
  * @returns {boolean}
  */
 function submitManualAqi(ui) {
-  const input = /** @type {HTMLInputElement} */ (ui.aqiInput);
+  const input = ui.aqiInput;
   const manual = input.value.trim();
   if (manual === '') return false;
   const aqi = validateAqi(manual);
@@ -165,6 +193,7 @@ function submitManualAqi(ui) {
     return true;
   }
   showError(ui.aqiError, input, aqi.error);
+  openParentDetails(input);
   input.focus();
   setStatus(ui, FIX_FIELD_MESSAGE, true);
   return true;
@@ -176,7 +205,7 @@ function submitManualAqi(ui) {
  */
 function onSubmit(ui, event) {
   event.preventDefault();
-  const cityInput = /** @type {HTMLInputElement} */ (ui.cityInput);
+  const { cityInput } = ui;
   showError(ui.cityError, cityInput, '');
   showError(ui.aqiError, ui.aqiInput, '');
   if (submitManualAqi(ui)) return;
@@ -214,7 +243,7 @@ function onLocate(ui, nav) {
 
 /** @param {Ui} ui */
 function syncNotesCount(ui) {
-  ui.notesCount.textContent = String(/** @type {HTMLTextAreaElement} */ (ui.notesInput).value.length);
+  ui.notesCount.textContent = String(ui.notesInput.value.length);
 }
 
 /**
@@ -230,7 +259,7 @@ export function initApp(doc, nav = globalThis.navigator) {
   ui.form.elements.mode.addEventListener('change', () => syncRoutine(ui));
   ui.form.elements.purifier.addEventListener('change', () => syncPurifier(ui));
   ui.notesInput.addEventListener('input', () => syncNotesCount(ui));
-  restoreForm({ form: ui.form, cityInput: /** @type {HTMLInputElement} */ (ui.cityInput) });
+  restoreForm({ form: ui.form, cityInput: ui.cityInput });
   syncRoutine(ui);
   syncPurifier(ui);
   syncNotesCount(ui);

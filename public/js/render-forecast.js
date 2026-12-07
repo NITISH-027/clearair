@@ -90,8 +90,8 @@ export function renderForecast(plan, air) {
   );
   const first = air.hourly[0];
   const last = air.hourly[air.hourly.length - 1];
-  return el('section', { class: 'panel', 'aria-label': 'Hourly forecast' }, [
-    el('h2', { text: 'The next 24 hours' }),
+  return el('section', { class: 'panel', 'aria-labelledby': 'forecast-title' }, [
+    el('h2', { id: 'forecast-title', text: 'The next 24 hours' }),
     chart,
     el('div', { class: 'forecast-axis', 'aria-hidden': 'true' }, [
       el('span', { text: hourLabel(first.time) }),

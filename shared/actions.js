@@ -8,20 +8,13 @@ import { ROUTINE_ACTIONS } from './actions/routine.js';
 import { SWAPS_ACTIONS } from './actions/swaps.js';
 
 /**
- * @typedef {object} PlanContext
- * @property {import('./types.js').Profile} profile validated household profile
- * @property {number} level effective AQI category index
- * @property {import('./types.js').BestWindow|null} bestWindow cleanest two-hour window
- * @property {number} pm25 representative PM2.5 in ug/m3
- */
-/**
  * @typedef {object} ActionDef
  * @property {string} id
  * @property {string} section
  * @property {string} [flag] exposure what-if flag this action maps to
- * @property {(c: PlanContext) => boolean} applies
+ * @property {(c: import('./types.js').PlanContext) => boolean} applies
  * @property {string} title
- * @property {(c: PlanContext) => string} action
+ * @property {(c: import('./types.js').PlanContext) => string} action
  * @property {string} why
  * @property {string} [note]
  */

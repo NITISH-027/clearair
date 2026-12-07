@@ -15,16 +15,19 @@ test('the page has no inline scripts, inline styles or event handler attributes 
 
 test('the page keeps its accessibility landmarks and decorative art is hidden from assistive tech', () => {
   assert.match(html, /<html lang="en">/);
-  assert.match(html, /class="skip-link"/);
-  assert.match(html, /<main id="main">/);
+  assert.match(html, /class="skip-link" href="#main"/);
+  assert.match(html, /<main id="main" tabindex="-1">/);
   assert.match(html, /role="status" aria-live="polite"/);
   const labelled = [...html.matchAll(/<input id="([^"]+)"/g)].map((m) => m[1]);
   for (const id of labelled) assert.ok(html.includes(`for="${id}"`), `missing label for #${id}`);
 });
 
-test('the stylesheet respects reduced motion, keeps a focus ring and loads no remote resources', () => {
+test('the stylesheet respects reduced motion, forced colors, keeps a focus ring and loads no remote resources', () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /forced-colors: active/);
+  assert.match(css, /\.segmented input:checked \+ span \{ forced-color-adjust: none;/);
   assert.match(css, /:focus-visible/);
+  assert.ok(!/\.segmented\s*\{[^}]*overflow:\s*hidden/.test(css));
   assert.ok(!/url\(\s*['"]?https?:/i.test(css));
   assert.ok(!/@import/i.test(css));
 });

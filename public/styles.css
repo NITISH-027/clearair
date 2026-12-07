@@ -111,10 +111,12 @@ input::placeholder, textarea::placeholder { color: #5d6781; }
 .check input { width: 22px; height: 22px; accent-color: var(--ink); flex: none; }
 fieldset > .check { margin-top: 0.9rem; }
 
-.segmented { display: inline-flex; border: 1.5px solid var(--edge); border-radius: 16px; overflow: hidden; background: var(--bg); box-shadow: var(--inset); }
+.segmented { display: inline-flex; border: 1.5px solid var(--edge); border-radius: 16px; background: var(--bg); box-shadow: var(--inset); }
 .segmented label { position: relative; display: block; }
 .segmented input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .segmented span { display: block; padding: 0.7rem 1.3rem; min-height: 48px; line-height: 1.7; }
+.segmented label:first-child span { border-radius: 14px 0 0 14px; }
+.segmented label:last-child span { border-radius: 0 14px 14px 0; }
 .segmented input:checked + span { background: var(--ink); color: #fff; font-weight: 700; }
 .segmented label:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 12px; }
 
@@ -133,7 +135,8 @@ fieldset > .check { margin-top: 0.9rem; }
 .status.is-error { color: var(--danger); font-weight: 700; }
 
 /* results */
-.results { margin-top: 1rem; outline: none; }
+.results { margin-top: 1rem; }
+.results:focus:not(:focus-visible), #main:focus:not(:focus-visible) { outline: none; }
 .aqi-card { display: grid; gap: 1.5rem; grid-template-columns: auto 1fr auto; align-items: center; }
 .aqi-badge {
   display: grid; place-items: center; width: 150px; height: 150px; border-radius: 50%; border: 10px solid transparent; text-align: center;
@@ -221,5 +224,6 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
 }
 @media (forced-colors: active) {
   .bar-fill, .forecast .col, .impact { forced-color-adjust: none; }
-  .check, .segmented, input, select, textarea, .card, .panel { border: 1px solid CanvasText; }
+  .segmented input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .check, .segmented, .btn, .badge, .pill, .tag, input, select, textarea, .card, .panel { border: 1px solid CanvasText; }
 }

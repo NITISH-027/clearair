@@ -2,11 +2,14 @@
  * Request-trust helpers: client identification for rate limiting and the CORS
  * allowlist. The response security headers live in config.js.
  */
+import { isIP } from 'node:net';
 import { CORS_MAX_AGE_SECONDS } from './config.js';
 import { HttpError } from './errors.js';
 
+const originDenied = () => new HttpError(403, 'origin_not_allowed', 'Origin not allowed.');
+
 /**
- * Identify the client for rate limiting. Only trust X-Forwarded-For behind a known proxy.
+ * Identify the client for rate limiting. Only trust valid IP values in X-Forwarded-For behind a known proxy.
  * @param {import('node:http').IncomingMessage} req
  * @param {boolean} trustProxy
  * @returns {string}
@@ -16,7 +19,7 @@ export function clientKey(req, trustProxy) {
     const forwarded = String(req.headers['x-forwarded-for'] ?? '')
       .split(',')[0]
       .trim();
-    if (forwarded) return forwarded;
+    if (isIP(forwarded)) return forwarded;
   }
   return req.socket.remoteAddress ?? 'unknown';
 }
@@ -38,14 +41,17 @@ export function parseAllowedOrigins(value) {
 
 /**
  * @param {string} origin
- * @returns {string} the origin's host
+ * @returns {string} the origin's host (HTTP/HTTPS only)
  */
 function hostOf(origin) {
+  let url;
   try {
-    return new URL(origin).host;
+    url = new URL(origin);
   } catch {
-    throw new HttpError(403, 'origin_not_allowed', 'Origin not allowed.');
+    throw originDenied();
   }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw originDenied();
+  return url.host;
 }
 
 /**
@@ -58,8 +64,8 @@ function hostOf(origin) {
 export function corsHeaders(req, allowedOrigins) {
   const origin = req.headers.origin;
   if (!origin) return {};
-  if (hostOf(origin) === req.headers.host) return {};
-  if (!allowedOrigins.has(origin)) throw new HttpError(403, 'origin_not_allowed', 'Origin not allowed.');
+  if (req.headers.host && hostOf(origin) === req.headers.host) return {};
+  if (!allowedOrigins.has(origin)) throw originDenied();
   return {
     'Access-Control-Allow-Origin': origin,
     Vary: 'Origin',

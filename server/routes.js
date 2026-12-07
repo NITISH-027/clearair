@@ -2,7 +2,7 @@
  * Request routing: health check, the JSON API and static files.
  */
 import { LOCAL_ORIGIN, PLAN_LIMIT_PER_MINUTE, SECURITY_HEADERS } from './config.js';
-import { HttpError, NotFoundError, RateLimitError } from './errors.js';
+import { HttpError, NotFoundError, RateLimitError, ValidationError } from './errors.js';
 import { readJsonBody, sendJson } from './http.js';
 import { parsePlanRequest } from './request.js';
 import { clientKey, corsHeaders } from './security.js';
@@ -60,13 +60,13 @@ const API_ROUTES = new Map([
  */
 async function handleApi(req, res, { ctx, pathname }) {
   const cors = corsHeaders(req, ctx.allowedOrigins);
+  const route = API_ROUTES.get(pathname);
+  if (!route) throw new NotFoundError();
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { ...SECURITY_HEADERS, ...cors });
     res.end();
     return;
   }
-  const route = API_ROUTES.get(pathname);
-  if (!route) throw new NotFoundError();
   if (req.method !== route.method) throw methodNotAllowed(route.method);
   await route.handle(req, res, { ctx, cors });
 }
@@ -92,13 +92,25 @@ function handleHealth(req, res) {
 }
 
 /**
+ * @param {string|undefined} rawUrl
+ * @returns {string}
+ */
+function requestPathname(rawUrl) {
+  try {
+    return new URL(rawUrl ?? '/', LOCAL_ORIGIN).pathname;
+  } catch {
+    throw new ValidationError('bad_request', 'Bad request URL.');
+  }
+}
+
+/**
  * Create the request router.
  * @param {RouteContext} ctx
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
  */
 export function createRouter(ctx) {
   return async (req, res) => {
-    const { pathname } = new URL(req.url ?? '/', LOCAL_ORIGIN);
+    const pathname = requestPathname(req.url);
     if (pathname === '/healthz') return handleHealth(req, res);
     if (pathname.startsWith('/api/')) return handleApi(req, res, { ctx, pathname });
     return handleStatic(req, res, { ctx, pathname });

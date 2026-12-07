@@ -23,7 +23,7 @@ import { fetchJsonWithRetry } from './upstream.js';
  * @property {import('./cache.js').TtlCache<import('../shared/types.js').AirData>} airCache
  * @property {import('./retry.js').RetryOptions} retry
  */
-/** @typedef {{name: string, region: string, country: string, lat: number, lon: number}} Place */
+/** @typedef {import('../shared/types.js').Place} Place */
 
 /**
  * Reduce an Open-Meteo hourly block to the next 24 valid points from `currentTime`.
@@ -50,7 +50,7 @@ export function pickHourly(hourly, currentTime) {
  * @returns {string}
  */
 function safeLabel(value) {
-  const label = sanitizeLabel(String(value ?? ''));
+  const label = sanitizeLabel(value);
   return looksLikeInjection(label) ? '' : label;
 }
 

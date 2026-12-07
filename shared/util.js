@@ -1,5 +1,5 @@
 /** Small numeric helpers shared by the planner and the exposure model. */
-import { HOUR_SLICE, NOON_HOUR, ONE_DECIMAL } from './constants.js';
+import { HOURS_PER_DAY, HOUR_SLICE, NOON_HOUR, ONE_DECIMAL } from './constants.js';
 
 /**
  * Round to one decimal place.
@@ -25,8 +25,10 @@ export function isPlainObject(value) {
  * @returns {string} for example "2 PM", or an empty string when the hour cannot be read
  */
 export function hourLabel(iso) {
-  const hour = Number(String(iso).slice(HOUR_SLICE.start, HOUR_SLICE.end));
-  if (!Number.isInteger(hour)) return '';
+  const raw = String(iso).slice(HOUR_SLICE.start, HOUR_SLICE.end);
+  if (!/^\d{2}$/.test(raw)) return '';
+  const hour = Number(raw);
+  if (hour >= HOURS_PER_DAY) return '';
   const h12 = hour % NOON_HOUR === 0 ? NOON_HOUR : hour % NOON_HOUR;
   return `${h12} ${hour < NOON_HOUR ? 'AM' : 'PM'}`;
 }

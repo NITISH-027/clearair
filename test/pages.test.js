@@ -248,21 +248,58 @@ test('a valid typed AQI is sent instead of a city', async () => {
   node('manual-aqi').value = '';
 });
 
-test('profile problems show next to the routine or purifier fields and nothing is sent', async () => {
+test('profile problems set aria-invalid, focus the invalid input and nothing is sent', async () => {
   await start();
   const calls = route(() => planReply());
   node('city').value = 'Delhi';
   form.controls.commuteHours.value = '12';
   form.dispatch('submit');
   assert.equal(node('routine-error').hidden, false);
+  assert.equal(form.controls.commuteHours.attrs.get('aria-invalid'), 'true');
+  assert.equal(form.controls.commuteHours.focused, true);
   form.controls.commuteHours.value = '1';
+  form.controls.exerciseHours.value = '10';
+  form.dispatch('submit');
+  assert.equal(form.controls.commuteHours.attrs.get('aria-invalid'), undefined);
+  assert.equal(form.controls.exerciseHours.attrs.get('aria-invalid'), 'true');
+  assert.equal(form.controls.exerciseHours.focused, true);
+  form.controls.exerciseHours.value = '0.5';
   form.controls.purifier.checked = true;
   form.controls.cadr.value = '5';
   form.dispatch('submit');
   assert.equal(node('cadr-error').hidden, false);
+  assert.equal(form.controls.cadr.attrs.get('aria-invalid'), 'true');
+  assert.equal(form.controls.cadr.focused, true);
   assert.match(node('cadr-error').textContent, /Purifier/);
   assert.equal(calls.length, 0);
   form.controls.purifier.checked = false;
+  form.controls.cadr.value = '200';
+});
+
+test('invalid manual AQI opens a collapsed details parent and scrollIntoView respects reduced motion', async () => {
+  await start();
+  const details = doc.createElement('details');
+  details.open = false;
+  details.append(node('manual-aqi'));
+  node('city').value = 'Delhi';
+  node('manual-aqi').value = '900';
+  form.dispatch('submit');
+  assert.equal(details.open, true);
+  assert.equal(node('manual-aqi').focused, true);
+  node('manual-aqi').value = '';
+
+  const scrolls = [];
+  node('results').scrollIntoView = (opts) => scrolls.push(opts);
+  const originalMatchMedia = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    route(() => planReply());
+    form.dispatch('submit');
+    await flush();
+    assert.deepEqual(scrolls, [{ behavior: 'auto', block: 'start' }]);
+  } finally {
+    globalThis.matchMedia = originalMatchMedia;
+  }
 });
 
 test('a failed request shows the readable message and frees the buttons', async () => {

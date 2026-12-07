@@ -3,12 +3,12 @@
  * the Node test runner. Only what the page code touches is implemented.
  */
 import { register } from 'node:module';
-import { pathToFileURL } from 'node:url';
 
 export class FakeNode {
   constructor(tag = 'div', ownerDocument = null) {
     this.tag = tag;
     this.ownerDocument = ownerDocument;
+    this.parentNode = null;
     this.attrs = new Map();
     this.kids = [];
     this.listeners = new Map();
@@ -20,6 +20,7 @@ export class FakeNode {
     this.hidden = false;
     this.disabled = false;
     this.checked = false;
+    this.open = false;
     this.value = '';
     this.focused = false;
     this.style = { setProperty: (key, value) => this.styleProps.set(key, value) };
@@ -32,7 +33,16 @@ export class FakeNode {
     this.attrs.delete(key);
   }
   append(...children) {
-    this.kids.push(...children);
+    for (const child of children) {
+      if (child instanceof FakeNode) child.parentNode = this;
+      this.kids.push(child);
+    }
+  }
+  closest(tag) {
+    for (let cur = this; cur; cur = cur.parentNode) {
+      if (cur.tag === tag) return cur;
+    }
+    return null;
   }
   replaceChildren() {
     this.kids = [];
@@ -90,7 +100,7 @@ export const flush = () => new Promise((resolve) => setImmediate(resolve));
  * @returns {Map<string, string>} the backing store for localStorage
  */
 export function installBrowser(doc) {
-  const sharedRoot = pathToFileURL(new URL('../shared/', import.meta.url).pathname).href;
+  const sharedRoot = new URL('../shared/', import.meta.url).href;
   const hook = `export const resolve = (specifier, context, next) =>
   next(specifier.startsWith('/shared/') ? ${JSON.stringify(sharedRoot)} + specifier.slice(8) : specifier, context);`;
   register(`data:text/javascript,${encodeURIComponent(hook)}`);

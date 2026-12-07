@@ -21,7 +21,7 @@ function renderAqiCard(plan, air) {
     el('div', {}, [el('strong', { text: String(plan.aqi) }), el('span', { text: 'US AQI' })]),
   ]);
   const meta = el('div', { class: 'aqi-meta' }, [
-    el('h2', { text: `Air in ${place}` }),
+    el('h2', { id: 'aqi-title', text: `Air in ${place}` }),
     el('p', {}, [el('span', { class: 'pill', text: `AQI ${plan.aqi}: ${plan.category}` })]),
     el('p', { class: 'summary', text: plan.summary }),
   ]);
@@ -34,7 +34,7 @@ function renderAqiCard(plan, air) {
     plan.aqi > 100
       ? el('img', { class: 'result-art', src: '/img/mask.webp', alt: '', width: '480', height: '343' })
       : el('img', { class: 'result-art', src: '/img/house.webp', alt: '', width: '480', height: '479' });
-  return el('section', { class: 'panel aqi-card', 'aria-label': 'Current air quality' }, [badge, meta, art]);
+  return el('section', { class: 'panel aqi-card', 'aria-labelledby': 'aqi-title' }, [badge, meta, art]);
 }
 
 /**
@@ -65,6 +65,7 @@ function renderGemini(ai) {
  */
 function renderFallback(ai) {
   const children = [
+    el('h2', { id: 'ai-title', class: 'visually-hidden', text: 'Plan source' }),
     el('span', { class: 'badge fallback', text: ai.source === 'off' ? 'Rule-based plan' : 'Rule-based fallback plan' }),
     el('p', { text: ai.label }),
   ];
@@ -73,7 +74,7 @@ function renderFallback(ai) {
     const detail = ai.detail ? ` (${ai.detail})` : '';
     children.push(el('p', { class: 'fine', text: `Reason: ${ai.reason}${detail}` }));
   }
-  return el('section', { class: 'panel ai-banner fallback', 'aria-label': 'Plan source' }, children);
+  return el('section', { class: 'panel ai-banner fallback', 'aria-labelledby': 'ai-title' }, children);
 }
 
 /**
@@ -106,20 +107,14 @@ function renderExposure(plan) {
     e.reductionPercent >= 1
       ? `Following the steps below could cut the PM2.5 you inhale today by about ${e.reductionPercent}%.`
       : 'Your current habits already keep the PM2.5 you inhale low today.';
-  const guide = el('abbr', {
-    title: 'WHO Global Air Quality Guidelines 2021: the 24-hour average should stay at or below 15 ug/m3.',
-    text: 'WHO 24-hour guideline',
-  });
-  return el('section', { class: 'panel', 'aria-label': 'Your exposure' }, [
+  return el('section', { class: 'panel', 'aria-labelledby': 'exposure-title' }, [
     el('img', { class: 'result-art float', src: '/img/purifier.webp', alt: '', width: '408', height: '520' }),
-    el('h2', { text: 'What your choices change' }),
+    el('h2', { id: 'exposure-title', text: 'What your choices change' }),
     el('p', { class: 'big-number', text: `${e.reductionPercent}%` }),
     el('p', { text: headline }),
     el('div', { class: 'bars' }, [bar('Your day as is', e.baseline, 'before'), bar('With these steps', e.withPlan, 'after')]),
     el('p', {}, [
-      `Average air you breathe over the day: ${e.meanConcentration} ug/m3 now, ${e.meanConcentrationWithPlan} ug/m3 with the steps. The `,
-      guide,
-      ` is ${e.whoGuideline} ug/m3.`,
+      `Average air you breathe over the day: ${e.meanConcentration} ug/m3 now, ${e.meanConcentrationWithPlan} ug/m3 with the steps. The WHO 24-hour guideline (2021) is ${e.whoGuideline} ug/m3.`,
     ]),
   ]);
 }

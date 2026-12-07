@@ -12,6 +12,7 @@ test('serves the page with strict security headers', async () => {
     assert.match(res.headers.get('content-type'), /text\/html/);
     const csp = res.headers.get('content-security-policy');
     assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /img-src 'self';/);
     assert.ok(!csp.includes('unsafe-inline') && !csp.includes('unsafe-eval'));
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('x-frame-options'), 'DENY');
@@ -110,6 +111,7 @@ test('/api/plan validates every field before calling anything upstream', async (
     }
     assert.equal((await postPlan(base, '{nope')).status, 400);
     assert.equal((await postPlan(base, '{}', { 'Content-Type': 'text/plain' })).status, 415);
+    assert.equal((await postPlan(base, '{}', { 'Content-Type': 'application/json-patch+json' })).status, 415);
     assert.equal((await postPlan(base, 'x'.repeat(20000))).status, 413);
   });
   assert.equal(f.calls.length, 0);
@@ -431,5 +433,40 @@ test('HEAD requests and the OPTIONS preflight for a same-origin caller work', as
     assert.equal(head.status, 200);
     assert.equal((await head.text()).length, 0);
     assert.equal((await fetch(`${base}/api/plan`, { method: 'OPTIONS' })).status, 204);
+    assert.equal((await fetch(`${base}/api/nope`, { method: 'OPTIONS' })).status, 404);
+  });
+});
+
+test('malformed request URLs and oversized Content-Length are rejected cleanly', async () => {
+  const { request } = await import('node:http');
+  await withServer({ env: {} }, async (base) => {
+    const badUrlStatus = await new Promise((resolve, reject) => {
+      const req = request(`${base}/`, { path: 'http://[::1' }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(badUrlStatus, 400);
+    const oversizedStatus = await new Promise((resolve, reject) => {
+      const req = request(
+        `${base}/api/plan`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': '50000' } },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        },
+      );
+      req.on('error', reject);
+      req.end('{}');
+    });
+    assert.equal(oversizedStatus, 413);
+  });
+});
+
+test('whitespace-only GEMINI_API_KEY counts as AI disabled', async () => {
+  await withServer({ env: { GEMINI_API_KEY: '   ' } }, async (base) => {
+    assert.deepEqual(await (await fetch(`${base}/api/config`)).json(), { aiEnabled: false });
   });
 });

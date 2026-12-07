@@ -183,12 +183,15 @@ test('corsHeaders allows same-origin and listed origins and rejects others', () 
     (e) => e instanceof HttpError && e.status === 403,
   );
   assert.throws(() => corsHeaders({ headers: { origin: 'null', host: 'h:1' } }, allow), HttpError);
+  assert.throws(() => corsHeaders({ headers: { origin: 'file://', host: '' } }, allow), HttpError);
+  assert.throws(() => corsHeaders({ headers: { origin: 'javascript:alert(1)', host: '' } }, allow), HttpError);
 });
 
-test('clientKey trusts X-Forwarded-For only behind a proxy', () => {
+test('clientKey trusts valid X-Forwarded-For IPs only behind a proxy', () => {
   const req = { headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }, socket: { remoteAddress: '9.9.9.9' } };
   assert.equal(clientKey(req, true), '1.2.3.4');
   assert.equal(clientKey(req, false), '9.9.9.9');
+  assert.equal(clientKey({ headers: { 'x-forwarded-for': 'not-an-ip' }, socket: { remoteAddress: '9.9.9.9' } }, true), '9.9.9.9');
   assert.equal(clientKey({ headers: {}, socket: {} }, true), 'unknown');
 });
 

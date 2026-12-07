@@ -136,6 +136,10 @@ test('generateAiPlan honours GEMINI_MODEL and rejects unsafe model names', async
     generateAiPlan({ fetchImpl: f, env: { ...env, GEMINI_MODEL: '../evil?x=' }, facts, notes: '', sleep: noSleep }),
     (e) => e.code === 'api_error',
   );
+  await assert.rejects(
+    generateAiPlan({ fetchImpl: f, env: { ...env, GEMINI_MODEL: 'gemini..pro' }, facts, notes: '', sleep: noSleep }),
+    (e) => e.code === 'api_error',
+  );
 });
 
 test('generateAiPlan retries 503 with exponential backoff, then succeeds', async () => {

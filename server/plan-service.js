@@ -48,7 +48,7 @@ function fallback(reason, { notice, detail } = {}) {
   return {
     source: 'fallback',
     reason,
-    label: /** @type {string} */ (FALLBACK_LABELS.get(reason)),
+    label: FALLBACK_LABELS.get(reason) ?? /** @type {string} */ (FALLBACK_LABELS.get('api_error')),
     ...(notice ? { notice } : {}),
     ...(detail ? { detail } : {}),
   };
@@ -133,7 +133,7 @@ export function createPlanService({ fetchImpl = fetch, env = process.env, sleep,
     aiCache: new TtlCache(CACHE_TTL_MS, CACHE_MAX_ENTRIES),
     aiLimiter: new RateLimiter(RATE_WINDOW_MS),
     airDeps: { fetchImpl, airCache, retry: { sleep, random, ...retry } },
-    aiEnabled: Boolean(env.GEMINI_API_KEY),
+    aiEnabled: Boolean((env.GEMINI_API_KEY ?? '').trim()),
   };
   return {
     /** @param {import('./request.js').PlanRequest} request @param {string} clientId */
