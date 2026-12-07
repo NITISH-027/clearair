@@ -29,6 +29,9 @@ export class FakeNode {
   setAttribute(key, value) {
     this.attrs.set(key, value);
   }
+  getAttribute(key) {
+    return this.attrs.get(key) ?? null;
+  }
   removeAttribute(key) {
     this.attrs.delete(key);
   }

@@ -66,7 +66,7 @@ export const INDOOR_ACTIONS = [
     section: 'indoor',
     applies: (c) => c.level >= LEVEL.SENSITIVE && Boolean(c.bestWindow) && c.level <= LEVEL.UNHEALTHY,
     title: 'Air the house out once, in the cleanest window',
-    action: (c) => `Open windows for about 10 minutes between ${c.bestWindow?.label}, then close them again.`,
+    action: (c) => `Open windows for about 10 minutes between ${c.bestWindow?.label ?? 'the cleanest hours'}, then close them again.`,
     why: 'Stale indoor air also builds up. One short airing in the best hours refreshes the house at the lowest cost.',
   },
 ];

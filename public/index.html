@@ -1,228 +1,163 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      name="description"
-      content="ClearAir turns today's air quality into a personal winter smog plan, and shows how much each choice cuts your exposure."
-    />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#eef1f6" />
-    <title>ClearAir: your winter smog plan</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/styles.css" />
-    <script type="module" src="/js/app.js"></script>
-  </head>
-  <body data-level="0">
-    <a class="skip-link" href="#main">Skip to main content</a>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ClearAir turns today's air quality into a personal winter smog plan, and shows how much each choice cuts your exposure.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#eef1f6">
+  <title>ClearAir: your winter smog plan</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body data-level="0">
+  <a class="skip-link" href="#main">Skip to main content</a>
 
-    <header class="hero">
-      <div>
-        <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <p class="eyebrow">Winter smog assistant</p>
-        <h1>Breathe a little easier, <strong>today.</strong></h1>
-        <p class="lede">
-          Tell us about your day. We read the live air quality for your city and build a plan for your routine, your home and your family,
-          and we show how much each step cuts what you breathe in.
-        </p>
-      </div>
-      <div class="hero-art">
-        <img src="/img/hero.webp" alt="" aria-hidden="true" width="900" height="660" fetchpriority="high" />
-      </div>
-    </header>
+  <header class="hero">
+    <div>
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <p class="eyebrow">Winter smog assistant</p>
+      <h1>Breathe a little easier, <strong>today.</strong></h1>
+      <p class="lede">Tell us about your day. We read the live air quality for your city and build a plan for your routine, your home and your family, and we show how much each step cuts what you breathe in.</p>
+    </div>
+    <div class="hero-art">
+      <img src="/img/hero.webp" alt="" aria-hidden="true" width="900" height="660" fetchpriority="high">
+    </div>
+  </header>
 
-    <main id="main" tabindex="-1">
-      <section class="card" aria-labelledby="form-title">
-        <h2 id="form-title">Your day</h2>
-        <form id="plan-form" novalidate>
-          <fieldset>
-            <legend>
-              Where are you?<img class="fs-art" src="/img/smog.webp" alt="" aria-hidden="true" width="520" height="363" loading="lazy" />
-            </legend>
-            <div class="row">
-              <div class="field grow">
-                <label for="city">City or area</label>
-                <input
-                  id="city"
-                  name="city"
-                  type="text"
-                  autocomplete="address-level2"
-                  maxlength="80"
-                  placeholder="For example, Delhi"
-                  aria-describedby="city-hint city-error"
-                />
-                <p id="city-hint" class="hint">We look up the live air quality for this place.</p>
-                <p id="city-error" class="error" role="alert" hidden></p>
-              </div>
-              <button type="button" id="locate" class="btn secondary">Use my location</button>
+  <main id="main" tabindex="-1">
+    <section class="card" aria-labelledby="form-title">
+      <h2 id="form-title">Your day</h2>
+      <form id="plan-form" novalidate>
+        <fieldset>
+          <div class="legend-row">
+            <legend>Where are you?</legend>
+            <img class="fs-art" src="/img/smog.webp" alt="" aria-hidden="true" width="520" height="363" loading="lazy">
+          </div>
+          <div class="row">
+            <div class="field grow">
+              <label for="city">City or area</label>
+              <input id="city" name="city" type="text" autocomplete="address-level2" maxlength="80" placeholder="For example, Delhi" aria-describedby="city-hint city-error">
+              <p id="city-hint" class="hint">We look up the live air quality for this place.</p>
+              <p id="city-error" class="error" role="alert" hidden></p>
             </div>
-            <details class="manual">
-              <summary>Data service down? Enter the AQI yourself</summary>
-              <div class="field">
-                <label for="manual-aqi">AQI reading (0 to 500)</label>
-                <input
-                  id="manual-aqi"
-                  name="manualAqi"
-                  type="number"
-                  inputmode="numeric"
-                  min="0"
-                  max="500"
-                  step="1"
-                  aria-describedby="aqi-error"
-                />
-                <p id="aqi-error" class="error" role="alert" hidden></p>
-              </div>
-            </details>
-          </fieldset>
-
-          <fieldset>
-            <legend>
-              Who is at home?<img class="fs-art" src="/img/family.webp" alt="" aria-hidden="true" width="511" height="560" loading="lazy" />
-            </legend>
-            <p class="hint">Tick anyone who is more sensitive to smog. We use stricter advice for them.</p>
-            <div class="checks">
-              <label class="check"><input type="checkbox" name="children" /> <span>Children</span></label>
-              <label class="check"><input type="checkbox" name="elderly" /> <span>Older adults</span></label>
-              <label class="check"><input type="checkbox" name="respiratory" /> <span>Asthma or lung or heart condition</span></label>
-              <label class="check"><input type="checkbox" name="pregnant" /> <span>Pregnancy</span></label>
+            <button type="button" id="locate" class="btn secondary">Use my location</button>
+          </div>
+          <details class="manual">
+            <summary>Data service down? Enter the AQI yourself</summary>
+            <div class="field">
+              <label for="manual-aqi">AQI reading (0 to 500)</label>
+              <input id="manual-aqi" name="manualAqi" type="number" inputmode="numeric" min="0" max="500" step="1" aria-describedby="aqi-error">
+              <p id="aqi-error" class="error" role="alert" hidden></p>
             </div>
-          </fieldset>
+          </details>
+        </fieldset>
 
-          <fieldset>
-            <legend>
-              Your routine<img class="fs-art" src="/img/train.webp" alt="" aria-hidden="true" width="406" height="480" loading="lazy" />
-            </legend>
-            <div class="row">
-              <div class="field grow">
-                <label for="mode">How do you get around?</label>
-                <select id="mode" name="mode">
-                  <option value="wfh">I stay home</option>
-                  <option value="walk">Walk</option>
-                  <option value="cycle">Cycle</option>
-                  <option value="twowheeler" selected>Scooter or motorbike</option>
-                  <option value="bus">Bus or auto</option>
-                  <option value="metro">Metro or train</option>
-                  <option value="car">Car</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="commute-hours">Travel hours per day</label>
-                <input
-                  id="commute-hours"
-                  name="commuteHours"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  max="6"
-                  step="0.5"
-                  value="1"
-                  aria-describedby="routine-error"
-                />
-              </div>
-              <div class="field">
-                <label for="exercise-hours">Outdoor exercise hours</label>
-                <input
-                  id="exercise-hours"
-                  name="exerciseHours"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  max="4"
-                  step="0.5"
-                  value="0.5"
-                  aria-describedby="routine-error"
-                />
+        <fieldset aria-describedby="household-hint">
+          <div class="legend-row">
+            <legend>Who is at home?</legend>
+            <img class="fs-art" src="/img/family.webp" alt="" aria-hidden="true" width="511" height="560" loading="lazy">
+          </div>
+          <p id="household-hint" class="hint">Tick anyone who is more sensitive to smog. We use stricter advice for them.</p>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="children"> <span>Children</span></label>
+            <label class="check"><input type="checkbox" name="elderly"> <span>Older adults</span></label>
+            <label class="check"><input type="checkbox" name="respiratory"> <span>Asthma or lung or heart condition</span></label>
+            <label class="check"><input type="checkbox" name="pregnant"> <span>Pregnancy</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <div class="legend-row">
+            <legend>Your routine</legend>
+            <img class="fs-art" src="/img/train.webp" alt="" aria-hidden="true" width="406" height="480" loading="lazy">
+          </div>
+          <div class="row">
+            <div class="field grow">
+              <label for="mode">How do you get around?</label>
+              <select id="mode" name="mode">
+                <option value="wfh">I stay home</option>
+                <option value="walk">Walk</option>
+                <option value="cycle">Cycle</option>
+                <option value="twowheeler" selected>Scooter or motorbike</option>
+                <option value="bus">Bus or auto</option>
+                <option value="metro">Metro or train</option>
+                <option value="car">Car</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="commute-hours">Travel hours per day</label>
+              <input id="commute-hours" name="commuteHours" type="number" inputmode="decimal" min="0" max="6" step="0.5" value="1" aria-describedby="routine-error">
+            </div>
+            <div class="field">
+              <label for="exercise-hours">Outdoor exercise hours</label>
+              <input id="exercise-hours" name="exerciseHours" type="number" inputmode="decimal" min="0" max="4" step="0.5" value="0.5" aria-describedby="routine-error">
+            </div>
+          </div>
+          <p id="routine-error" class="error" role="alert" hidden></p>
+        </fieldset>
+
+        <fieldset>
+          <div class="legend-row">
+            <legend>Your home</legend>
+            <img class="fs-art" src="/img/cooktop.webp" alt="" aria-hidden="true" width="376" height="480" loading="lazy">
+          </div>
+          <div class="row">
+            <div class="field grow">
+              <label for="cooking">Main cooking fuel</label>
+              <select id="cooking" name="cooking">
+                <option value="lpg" selected>LPG or gas</option>
+                <option value="induction">Induction</option>
+                <option value="electric">Electric stove</option>
+                <option value="biomass">Wood, dung or coal</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="label" id="windows-label">Windows are usually</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="windows-label">
+                <label><input type="radio" name="windows" value="open" checked> <span>Open</span></label>
+                <label><input type="radio" name="windows" value="closed"> <span>Closed</span></label>
               </div>
             </div>
-            <p id="routine-error" class="error" role="alert" hidden></p>
-          </fieldset>
+          </div>
+          <label class="check"><input type="checkbox" name="purifier" id="purifier"> <span>I already have an air purifier</span></label>
+          <div class="field cadr" id="cadr-field" hidden>
+            <label for="cadr">CADR in m&sup3;/h</label>
+            <input id="cadr" name="cadr" type="number" inputmode="numeric" min="20" max="1000" step="10" value="200" aria-describedby="cadr-hint cadr-error">
+            <p id="cadr-hint" class="hint">Clean Air Delivery Rate, printed on the box. If unsure, keep 200.</p>
+            <p id="cadr-error" class="error" role="alert" hidden></p>
+          </div>
+        </fieldset>
 
-          <fieldset>
-            <legend>
-              Your home<img class="fs-art" src="/img/cooktop.webp" alt="" aria-hidden="true" width="376" height="480" loading="lazy" />
-            </legend>
-            <div class="row">
-              <div class="field grow">
-                <label for="cooking">Main cooking fuel</label>
-                <select id="cooking" name="cooking">
-                  <option value="lpg" selected>LPG or gas</option>
-                  <option value="induction">Induction</option>
-                  <option value="electric">Electric stove</option>
-                  <option value="biomass">Wood, dung or coal</option>
-                </select>
-              </div>
-              <div class="field">
-                <span class="label" id="windows-label">Windows are usually</span>
-                <div class="segmented" role="radiogroup" aria-labelledby="windows-label">
-                  <label><input type="radio" name="windows" value="open" checked /> <span>Open</span></label>
-                  <label><input type="radio" name="windows" value="closed" /> <span>Closed</span></label>
-                </div>
-              </div>
-            </div>
-            <label class="check"><input type="checkbox" name="purifier" id="purifier" /> <span>I already have an air purifier</span></label>
-            <div class="field cadr" id="cadr-field" hidden>
-              <label for="cadr">CADR in m&sup3;/h</label>
-              <input
-                id="cadr"
-                name="cadr"
-                type="number"
-                inputmode="numeric"
-                min="20"
-                max="1000"
-                step="10"
-                value="200"
-                aria-describedby="cadr-hint cadr-error"
-              />
-              <p id="cadr-hint" class="hint">Clean Air Delivery Rate, printed on the box. If unsure, keep 200.</p>
-              <p id="cadr-error" class="error" role="alert" hidden></p>
-            </div>
-          </fieldset>
+        <fieldset>
+          <div class="legend-row">
+            <legend>Anything else about your day? <span class="optional">(optional)</span></legend>
+            <img class="fs-art" src="/img/leaf.webp" alt="" aria-hidden="true" width="315" height="360" loading="lazy">
+          </div>
+          <label for="notes" class="visually-hidden">Notes about your day</label>
+          <textarea id="notes" name="notes" rows="3" maxlength="200" placeholder="For example: I walk my dog at 6 AM and my mother uses a nebuliser." aria-describedby="notes-hint"></textarea>
+          <p id="notes-hint" class="hint"><span id="notes-count">0</span> of 200 characters. We filter this text before it is used.</p>
+          <label class="check" id="ai-toggle" hidden>
+            <input type="checkbox" name="useAi" checked>
+            <span>Personalise with Google Gemini. This sends the AQI, your area's name, the groups you ticked, your routine and your note.</span>
+          </label>
+        </fieldset>
 
-          <fieldset>
-            <legend>
-              Anything else about your day? <span class="optional">(optional)</span
-              ><img class="fs-art" src="/img/leaf.webp" alt="" aria-hidden="true" width="315" height="360" loading="lazy" />
-            </legend>
-            <label for="notes" class="visually-hidden">Notes about your day</label>
-            <textarea
-              id="notes"
-              name="notes"
-              rows="3"
-              maxlength="200"
-              placeholder="For example: I walk my dog at 6 AM and my mother uses a nebuliser."
-              aria-describedby="notes-hint"
-            ></textarea>
-            <p id="notes-hint" class="hint"><span id="notes-count">0</span> of 200 characters. We filter this text before it is used.</p>
-            <label class="check" id="ai-toggle" hidden>
-              <input type="checkbox" name="useAi" checked />
-              <span
-                >Personalise with Google Gemini. This sends the AQI, your area's name, the groups you ticked, your routine and your
-                note.</span
-              >
-            </label>
-          </fieldset>
+        <button type="submit" id="submit" class="btn primary">Build my plan</button>
+      </form>
+    </section>
 
-          <button type="submit" id="submit" class="btn primary">Build my plan</button>
-        </form>
-      </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
 
-      <p id="status" class="status" role="status" aria-live="polite"></p>
+    <section id="results" class="results" tabindex="-1" aria-label="Your plan" hidden>
+      <div id="results-body"></div>
+    </section>
+  </main>
 
-      <section id="results" class="results" tabindex="-1" aria-label="Your plan" hidden>
-        <div id="results-body"></div>
-      </section>
-    </main>
-
-    <footer class="footer">
-      <p>
-        Air data: Open-Meteo Air Quality (CAMS model), shown on the US AQI scale. Readings are model estimates and can differ from your
-        nearest monitor.
-      </p>
-      <p>
-        The impact numbers come from a simple, open exposure model for comparing choices. They are not medical advice. If you feel unwell,
-        speak to a doctor.
-      </p>
-    </footer>
-  </body>
+  <footer class="footer">
+    <p>Air data: Open-Meteo Air Quality (CAMS model), shown on the US AQI scale. Readings are model estimates and can differ from your nearest monitor.</p>
+    <p>The impact numbers come from a simple, open exposure model for comparing choices. They are not medical advice. If you feel unwell, speak to a doctor.</p>
+  </footer>
+</body>
 </html>

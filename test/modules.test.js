@@ -82,6 +82,18 @@ test('the central error handler maps known errors and hides unknown ones', () =>
   assert.equal(unknown.head.status, 500);
   assert.ok(!unknown.body.includes('secret'));
   handleError(fakeRes(), undefined);
+  let destroyed = false;
+  handleError(
+    {
+      headersSent: true,
+      writableEnded: false,
+      destroy: () => {
+        destroyed = true;
+      },
+    },
+    new Error('late'),
+  );
+  assert.equal(destroyed, true);
 });
 
 test('static lookup serves known files and rejects bad or unknown paths', () => {

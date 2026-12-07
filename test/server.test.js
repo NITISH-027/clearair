@@ -464,6 +464,18 @@ test('malformed request URLs and oversized Content-Length are rejected cleanly',
       req.end('{}');
     });
     assert.equal(oversizedStatus, 413);
+    const chunkedOversizedStatus = await new Promise((resolve, reject) => {
+      const req = request(`${base}/api/plan`, { method: 'POST', headers: { 'Content-Type': 'application/json' } }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      req.on('error', reject);
+      req.write('x'.repeat(5000));
+      req.write('y'.repeat(5000));
+      req.write('z'.repeat(1000));
+      req.end();
+    });
+    assert.equal(chunkedOversizedStatus, 413);
   });
 });
 

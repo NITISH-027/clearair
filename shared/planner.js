@@ -45,11 +45,8 @@ function lowestPair(points) {
   /** @type {{startTime: string, pm25: number}|null} */
   let best = null;
   for (let i = 0; i < points.length - 1; i += 1) {
-    const a = points.at(i);
-    const b = points.at(i + 1);
-    if (!a || !b) {
-      continue;
-    }
+    const a = /** @type {{time: string, pm25: number}} */ (points.at(i));
+    const b = /** @type {{time: string, pm25: number}} */ (points.at(i + 1));
     const gap = (new Date(`${b.time}:00Z`).getTime() - new Date(`${a.time}:00Z`).getTime()) / MS_PER_HOUR;
     const avg = (a.pm25 + b.pm25) / 2;
     if (gap === 1 && (best === null || avg < best.pm25)) {

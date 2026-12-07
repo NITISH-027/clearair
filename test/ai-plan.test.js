@@ -87,6 +87,7 @@ test('buildFacts uses validated plan data and never raw request text', () => {
   assert.equal(facts.forecast.peakAqi, 210);
   assert.ok(facts.ruleBasedSteps.length > 3);
   assert.equal(buildFacts({ plan, air: { ...air, place: null }, profile }).place, 'not given');
+  assert.equal(buildFacts({ plan, air: { ...air, hourly: [] }, profile }).forecast, null);
 });
 
 test('buildPrompt delimits facts and notes and tells the model notes are untrusted', () => {

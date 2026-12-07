@@ -24,6 +24,9 @@ const MIN_GZIP_BYTES = 1024;
  * @property {string} etag strong validator derived from the content
  */
 
+const ETAG_HASH_LENGTH = 22;
+const GZIP_LEVEL = 9;
+
 /**
  * Prepare one file once at startup: content hash and, for text, a gzip copy.
  * @param {string} type
@@ -31,8 +34,8 @@ const MIN_GZIP_BYTES = 1024;
  * @returns {StaticFile}
  */
 function prepareFile(type, data) {
-  const etag = `"${createHash('sha256').update(data).digest('base64url').slice(0, 22)}"`;
-  const packed = COMPRESSIBLE.test(type) && data.length >= MIN_GZIP_BYTES ? gzipSync(data, { level: 9 }) : null;
+  const etag = `"${createHash('sha256').update(data).digest('base64url').slice(0, ETAG_HASH_LENGTH)}"`;
+  const packed = COMPRESSIBLE.test(type) && data.length >= MIN_GZIP_BYTES ? gzipSync(data, { level: GZIP_LEVEL }) : null;
   return { type, data, gzip: packed && packed.length < data.length ? packed : null, etag };
 }
 

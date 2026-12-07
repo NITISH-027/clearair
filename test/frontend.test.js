@@ -107,9 +107,11 @@ test('saving does not throw when storage is blocked', () => {
 
 const reply = (data, ok = true, status = ok ? 200 : 500) => ({ ok, status, json: async () => data });
 
-test('fetchConfig returns the server setting and falls back to AI off on any failure', async () => {
+test('fetchConfig returns the server setting and falls back to AI off on any failure or bad shape', async () => {
   globalThis.fetch = async () => reply({ aiEnabled: true });
   assert.deepEqual(await fetchConfig(), { aiEnabled: true });
+  globalThis.fetch = async () => reply({ aiEnabled: 'yes' });
+  assert.deepEqual(await fetchConfig(), { aiEnabled: false });
   globalThis.fetch = async () => {
     throw new Error('offline');
   };
@@ -141,6 +143,16 @@ test('fetchPlan turns server errors, bad bodies and network failures into readab
     },
   });
   await assert.rejects(fetchPlan({}), { message: 'Something went wrong. Please try again.' });
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => {
+      throw new Error('html error page');
+    },
+  });
+  await assert.rejects(fetchPlan({}), { message: /Unexpected response/ });
+  globalThis.fetch = async () => reply(['not', 'an', 'object']);
+  await assert.rejects(fetchPlan({}), { message: /Unexpected response/ });
   globalThis.fetch = async () => {
     throw new Error('offline');
   };

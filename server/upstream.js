@@ -14,7 +14,13 @@ import { withRetry } from './retry.js';
 async function readErrorDetail(response) {
   try {
     const message = (await response.json())?.error?.message;
-    return typeof message === 'string' ? message.replace(/\s+/g, ' ').slice(0, ERROR_DETAIL_MAX) : '';
+    if (typeof message !== 'string') {
+      return '';
+    }
+    return message
+      .replace(/https?:\/\/\S+/gi, '[url]')
+      .replace(/\s+/g, ' ')
+      .slice(0, ERROR_DETAIL_MAX);
   } catch {
     return '';
   }

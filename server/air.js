@@ -25,6 +25,8 @@ import { fetchJsonWithRetry } from './upstream.js';
  */
 /** @typedef {import('../shared/types.js').Place} Place */
 
+const COORDS_CACHE_DECIMALS = 2;
+
 /**
  * @param {{time: unknown, pm25: unknown, usAqi: unknown}} raw
  * @param {string} currentTime
@@ -34,10 +36,7 @@ function hourlyPoint({ time, pm25, usAqi }, currentTime) {
   if (typeof time !== 'string' || time < currentTime) {
     return null;
   }
-  if (typeof pm25 !== 'number' || !Number.isFinite(pm25)) {
-    return null;
-  }
-  if (typeof usAqi !== 'number' || !Number.isFinite(usAqi)) {
+  if (typeof pm25 !== 'number' || !Number.isFinite(pm25) || typeof usAqi !== 'number' || !Number.isFinite(usAqi)) {
     return null;
   }
   return { time, pm25, aqi: usAqi };
@@ -199,7 +198,7 @@ function cacheKey(location) {
   if ('city' in location) {
     return `c:${location.city.toLowerCase()}`;
   }
-  return `p:${location.lat.toFixed(2)},${location.lon.toFixed(2)}`;
+  return `p:${location.lat.toFixed(COORDS_CACHE_DECIMALS)},${location.lon.toFixed(COORDS_CACHE_DECIMALS)}`;
 }
 
 /**

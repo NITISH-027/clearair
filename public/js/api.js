@@ -4,9 +4,23 @@
 const TIMEOUT_MS = 100000; // the server may retry the AI service with backoff
 
 /**
+ * Parse a JSON object from a fetch Response, or return null on non-JSON/non-object bodies.
+ * @param {Response} response
+ * @returns {Promise<Record<string, unknown>|null>}
+ */
+async function parseJsonObject(response) {
+  try {
+    const data = await response.json();
+    return data && typeof data === 'object' && !Array.isArray(data) ? /** @type {Record<string, unknown>} */ (data) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * @param {string} url
  * @param {RequestInit} [init]
- * @returns {Promise<unknown>} the parsed JSON body; callers narrow it
+ * @returns {Promise<Record<string, unknown>>} the parsed JSON object; callers narrow it
  */
 async function request(url, init = {}) {
   let response;
@@ -15,23 +29,22 @@ async function request(url, init = {}) {
   } catch {
     throw new Error('Could not reach the server. Check your connection and try again.');
   }
-  /** @type {{message?: string}|null} */
-  let data = null;
-  try {
-    data = await response.json();
-  } catch {
-    /* handled below */
-  }
+  const obj = await parseJsonObject(response);
   if (!response.ok) {
-    throw new Error(data?.message ?? 'Something went wrong. Please try again.');
+    const msg = typeof obj?.message === 'string' ? obj.message : 'Something went wrong. Please try again.';
+    throw new Error(msg);
   }
-  return data;
+  if (!obj) {
+    throw new Error('Unexpected response from server.');
+  }
+  return obj;
 }
 
 /** @returns {Promise<import('/shared/types.js').ConfigResponse>} */
 export async function fetchConfig() {
   try {
-    return /** @type {import('/shared/types.js').ConfigResponse} */ (await request('/api/config'));
+    const data = await request('/api/config');
+    return { aiEnabled: data.aiEnabled === true };
   } catch {
     return { aiEnabled: false };
   }
@@ -44,5 +57,5 @@ export async function fetchConfig() {
  */
 export function fetchPlan(payload) {
   const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
-  return /** @type {Promise<import('/shared/types.js').PlanResponse>} */ (request('/api/plan', init));
+  return /** @type {Promise<import('/shared/types.js').PlanResponse>} */ (/** @type {unknown} */ (request('/api/plan', init)));
 }

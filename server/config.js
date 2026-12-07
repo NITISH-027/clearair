@@ -3,7 +3,7 @@
  * URLs, MIME types and the security headers. All durations are milliseconds.
  */
 
-export const DEFAULT_PORT = 8080;
+const DEFAULT_PORT = 8080;
 const MAX_PORT = 65535;
 
 /**
@@ -26,7 +26,7 @@ export const LOG_LEVELS = new Map([
   ['silent', 100],
 ]);
 
-/** Node HTTP server timeouts (slow-client protection). */
+/** Node HTTP server timeouts (time allowed to receive incoming request headers and body). */
 export const REQUEST_TIMEOUT_MS = 30_000;
 export const HEADERS_TIMEOUT_MS = 10_000;
 export const KEEP_ALIVE_TIMEOUT_MS = 5_000;
@@ -39,7 +39,7 @@ export const RATE_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX_KEYS = 2000;
 export const PLAN_LIMIT_PER_MINUTE = 20;
 export const AI_LIMIT_PER_MINUTE = 8;
-export const RETRY_AFTER_SECONDS = '60';
+const RETRY_AFTER_SECONDS = '60';
 
 /** Response cache for live air data and AI plans: 15 minutes, 200 entries each. */
 export const CACHE_TTL_MS = 15 * 60 * 1000;

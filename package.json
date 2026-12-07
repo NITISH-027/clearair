@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "dev": "node --watch server.js",
     "test": "node --test \"test/*.test.js\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test-coverage-exclude=server.js --test-coverage-lines=98 --test-coverage-branches=95 --test-coverage-functions=98 \"test/*.test.js\"",
     "lint": "eslint .",
@@ -17,6 +18,10 @@
     "typecheck": "tsc -p .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NITISH-027/clearair.git"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

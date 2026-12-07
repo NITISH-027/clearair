@@ -70,10 +70,10 @@ export function validateCoordinates(lat, lon) {
   const la = toNumber(lat);
   const lo = toNumber(lon);
   if (!inRange(la, LIMITS.lat)) {
-    return { ok: false, error: 'Latitude must be between -90 and 90.' };
+    return { ok: false, error: `Latitude must be between ${LIMITS.lat.min} and ${LIMITS.lat.max}.` };
   }
   if (!inRange(lo, LIMITS.lon)) {
-    return { ok: false, error: 'Longitude must be between -180 and 180.' };
+    return { ok: false, error: `Longitude must be between ${LIMITS.lon.min} and ${LIMITS.lon.max}.` };
   }
   return { ok: true, value: { lat: la, lon: lo } };
 }
@@ -119,7 +119,7 @@ function readCadr(home, errors) {
     return 0;
   }
   const raw = home.purifierCadr === '' ? undefined : home.purifierCadr;
-  const message = 'Purifier CADR must be between 20 and 1000 m3/h.';
+  const message = `Purifier CADR must be between ${LIMITS.cadr.min} and ${LIMITS.cadr.max} m3/h.`;
   return boundedNumber({ raw, range: LIMITS.cadr, fallback: HOME.defaultCadr, message }, errors);
 }
 
@@ -136,7 +136,7 @@ const sectionOf = (section) => (isPlainObject(section) ? section : {});
  */
 function readCommute(commute, errors) {
   const mode = enumValue({ raw: commute.mode, fallback: 'wfh', allowed: COMMUTE_MODES, message: 'Choose a valid commute mode.' }, errors);
-  const message = 'Commute hours must be between 0 and 6.';
+  const message = `Commute hours must be between ${LIMITS.commuteHours.min} and ${LIMITS.commuteHours.max}.`;
   const hours = boundedNumber({ raw: commute.hours, range: LIMITS.commuteHours, fallback: 0, message }, errors);
   return { mode, hours: mode === 'wfh' ? 0 : hours };
 }
@@ -181,7 +181,7 @@ export function validateProfile(input) {
   /** @type {string[]} */
   const errors = [];
   const exercise = sectionOf(input.exercise);
-  const message = 'Outdoor exercise hours must be between 0 and 4.';
+  const message = `Outdoor exercise hours must be between ${LIMITS.exerciseHours.min} and ${LIMITS.exerciseHours.max}.`;
   const value = {
     household: readHousehold(sectionOf(input.household)),
     commute: readCommute(sectionOf(input.commute), errors),
@@ -203,7 +203,7 @@ export function validateProfile(input) {
 export function validateAqi(input) {
   const aqi = toNumber(input);
   if (!inRange(aqi, LIMITS.aqi)) {
-    return { ok: false, error: 'AQI must be between 0 and 500.' };
+    return { ok: false, error: `AQI must be between ${LIMITS.aqi.min} and ${LIMITS.aqi.max}.` };
   }
   return { ok: true, value: Math.round(aqi) };
 }

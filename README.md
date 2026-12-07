@@ -38,8 +38,8 @@ flowchart LR
 | **Code quality** | Zero-runtime-dependency ES modules separated into `server/`, `shared/`, and `public/js/`. Pure domain logic (`shared/`) is isolated from HTTP/API I/O (`server/`). Enforced by ESLint (`complexity <= 8`, `sonarjs/cognitive-complexity <= 10`, `max-lines-per-function <= 35`, `max-depth <= 3`, `max-params <= 3`, `eslint-plugin-sonarjs`), TypeScript `tsc --checkJs` (`strict: true`, 0 errors), Prettier LF formatting (`.gitattributes` + `.editorconfig`), structured JSON logging (`server/logger.js`), and centralized error mapping (`server/error-handler.js`). |
 | **Security** | Strict CSP (`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, COOP/CORP. CORS allowlist (`server/security.js`) validates `http:`/`https:` origins and non-empty `Host`. Exact `application/json` content-type check, upfront `Content-Length` + 8 KB streaming cap (`server/http.js`), safe URL parsing (`server/routes.js`), fixed-window rate limits (20/min plan, 8/min AI) with `net.isIP`-checked `X-Forwarded-For` when `TRUST_PROXY=1`. Prompt-injection filtering (`shared/sanitize.js`), `x-goog-api-key` header only, `eslint-plugin-security`, Semgrep (`p/javascript`), and `npm audit` (0 vulnerabilities). |
 | **Efficiency** | 15-minute bounded `TtlCache` with in-flight request coalescing for Open-Meteo lookups and identical Gemini requests (`server/cache.js`), preloaded in-memory static files with SHA-256 ETag (`304`) and gzip compression (`server/static.js`), zero runtime dependencies. |
-| **Testing** | 161 automated tests across 12 suites (`test/*.test.js`) using the built-in Node test runner (unit, HTTP integration, security/static checks, and all 7 browser modules via cross-platform `test/fake-dom.js`). CI enforces coverage thresholds (`>= 98%` lines, `>= 95%` branches, `>= 98%` functions); current run: **99.50% lines, 96.99% branches, 99.39% functions**. |
-| **Accessibility** | Semantic landmarks (`<header>`, `<main id="main" tabindex="-1">`, `<footer>`), skip link to `#main`, clean heading hierarchy (`h1` → `h2` → `h3`) with `aria-labelledby` panel wiring, explicit labels, inline `role="alert"` errors with `aria-invalid` and focus movement (including auto-opening `<details class="manual">`), visible 3 px `:focus-visible` outlines, 7:1+ body/muted contrast (`12.59:1` / `7.00:1`) and `3.07:1` control borders, `prefers-reduced-motion` honoured in CSS and JS `scrollIntoView`, `@media (forced-colors: active)` support for segmented radios/buttons/badges, a visually hidden `<table>` for the hourly forecast, and `alt=""` on decorative art. |
+| **Testing** | 162 automated tests across 12 suites (`test/*.test.js`) using the built-in Node test runner (unit, HTTP integration, security/static checks, and all 8 browser modules via cross-platform `test/fake-dom.js`). CI enforces coverage thresholds (`>= 98%` lines, `>= 95%` branches, `>= 98%` functions); current run: **100.00% lines, 97.43% branches, 100.00% functions**. |
+| **Accessibility** | Semantic landmarks (`<header>`, `<main id="main" tabindex="-1">`, `<footer>`), zoom-safe skip link to `#main`, pure-text `<legend>` elements, clean heading hierarchy (`h1` → `h2` → `h3`) with `aria-labelledby` panel wiring, explicit labels and `aria-describedby` hints, inline `role="alert"` errors with `aria-invalid`, focus management, `aria-busy` form state, 7:1+ contrast across body/muted/error/placeholder text (`12.59:1` / `7.00:1` / `7.54:1`) and `3.07:1` control borders, ≥ 44 px `<summary>` targets, `prefers-reduced-motion` honoured in CSS and JS `scrollIntoView`, `@media (forced-colors: active)` support, WCAG 1.4.1 screen-reader table with `Hour`, `AQI`, and `Level` columns, and `alt=""` + `aria-hidden="true"` on decorative art. |
 
 ## Project structure
 
@@ -76,11 +76,12 @@ shared/                   Isomorphic code shared by browser and server
   types.js                Shared JSDoc type definitions
 public/                   Static frontend (no build step, strict CSP)
   index.html, styles.css, favicon.svg, img/*.webp
-  js/app.js               Page controller, accessible error/focus management, reduced-motion scroll
+  js/app.js               Page controller and request orchestration
+  js/form-ui.js           Form lookup, field sync, aria-busy, and accessible inline validation
   js/form-state.js        Form reading and validated localStorage persistence
   js/api.js, dom.js       Timeout-bounded fetch wrappers and textContent-only DOM builder
-  js/render.js, render-forecast.js, render-method.js   Results, chart/table, and methodology rendering
-test/                     12 Node test runner suites (161 tests; fake-dom.js for browser modules)
+  js/render.js, render-forecast.js, render-method.js   Results, chart/table, and constant-synced methodology rendering
+test/                     12 Node test runner suites (162 tests; fake-dom.js for browser modules)
 ```
 
 ## Gemini pipeline (`server/ai-plan.js`, `ai-config.js`, `ai-prompt.js`, `ai-validate.js`)
@@ -145,7 +146,7 @@ The container runs as the non-root `node` user with a `/healthz` health check.
 npm run lint            # ESLint + eslint-plugin-security + eslint-plugin-sonarjs: 0 errors, 0 warnings
 npm run typecheck       # tsc --noEmit --allowJs --checkJs: 0 errors
 npm run format:check    # Prettier LF check: all files pass
-npm run test:coverage   # 161 / 161 passing; 99.50% lines, 96.99% branches, 99.39% functions
+npm run test:coverage   # 162 / 162 passing; 100.00% lines, 97.43% branches, 100.00% functions
 npm audit --audit-level=high   # 0 vulnerabilities
 ```
 

@@ -26,7 +26,7 @@ export const ROUTINE_ACTIONS = [
     applies: (c) => c.profile.exercise.outdoorHours > 0 && c.level === LEVEL.SENSITIVE && Boolean(c.bestWindow),
     title: 'Exercise in the cleanest window',
     action: (c) =>
-      `Take your outdoor exercise between ${c.bestWindow?.label}, the cleanest two hours in today's forecast, and keep it light.`,
+      `Take your outdoor exercise between ${c.bestWindow?.label ?? 'the cleanest hours'}, the cleanest two hours in today's forecast, and keep it light.`,
     why: 'Pollution changes hour by hour. Moving the same exercise to the lowest-PM2.5 hours cuts what you inhale without giving anything up.',
   },
   {
@@ -52,8 +52,11 @@ export const ROUTINE_ACTIONS = [
     section: 'routine',
     applies: (c) => c.level >= LEVEL.SENSITIVE && Boolean(c.bestWindow),
     title: 'Bundle outdoor errands into the cleanest window',
-    action: (c) =>
-      `Do shopping, school runs and other outdoor tasks between ${c.bestWindow?.label} (forecast PM2.5 about ${c.bestWindow?.pm25} ug/m3).`,
+    action: (c) => {
+      const label = c.bestWindow?.label ?? 'the cleanest hours';
+      const pm = c.bestWindow?.pm25 ?? Math.round(c.pm25);
+      return `Do shopping, school runs and other outdoor tasks between ${label} (forecast PM2.5 about ${pm} ug/m3).`;
+    },
     why: 'One trip in a cleaner window beats several trips at a bad hour, with no change to what you get done.',
     note: 'Forecast data is a model estimate, so check again before heading out.',
   },

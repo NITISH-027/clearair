@@ -52,7 +52,12 @@ function chartColumn(point, plan) {
  * @param {{time: string, aqi: number}} point
  * @returns {HTMLElement} one table row
  */
-const tableRow = (point) => el('tr', {}, [el('th', { scope: 'row', text: hourLabel(point.time) }), el('td', { text: String(point.aqi) })]);
+const tableRow = (point) =>
+  el('tr', {}, [
+    el('th', { scope: 'row', text: hourLabel(point.time) }),
+    el('td', { text: String(point.aqi) }),
+    el('td', { text: categoryFor(point.aqi).label }),
+  ]);
 
 /**
  * @param {HTMLElement[]} rows
@@ -61,7 +66,13 @@ const tableRow = (point) => el('tr', {}, [el('th', { scope: 'row', text: hourLab
 const dataTable = (rows) =>
   el('table', { class: 'visually-hidden' }, [
     el('caption', { text: 'Forecast AQI for the next 24 hours' }),
-    el('thead', {}, [el('tr', {}, [el('th', { scope: 'col', text: 'Hour' }), el('th', { scope: 'col', text: 'AQI' })])]),
+    el('thead', {}, [
+      el('tr', {}, [
+        el('th', { scope: 'col', text: 'Hour' }),
+        el('th', { scope: 'col', text: 'AQI' }),
+        el('th', { scope: 'col', text: 'Level' }),
+      ]),
+    ]),
     el('tbody', {}, rows),
   ]);
 
@@ -89,9 +100,6 @@ export function renderForecast(plan, air) {
   }
   const first = air.hourly[0];
   const last = air.hourly[air.hourly.length - 1];
-  if (!first || !last) {
-    return null;
-  }
   const chart = el(
     'div',
     { class: 'forecast', 'aria-hidden': 'true' },

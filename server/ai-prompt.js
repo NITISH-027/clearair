@@ -13,11 +13,10 @@ import { AQI_UNHEALTHY_THRESHOLD, FORECAST_TIME_SLICE, PROMPT_TAGS, SYSTEM_PROMP
  * @returns {{hours: number, meanAqi: number, peakAqi: number, peakHour: string, hoursAbove150: number}|null}
  */
 function forecastSummary(hourly) {
-  const first = Array.isArray(hourly) ? hourly[0] : undefined;
-  if (!first) {
+  if (!Array.isArray(hourly) || hourly.length === 0) {
     return null;
   }
-  const peak = hourly.reduce((top, p) => (p.aqi > top.aqi ? p : top), first);
+  const peak = hourly.reduce((top, p) => (p.aqi > top.aqi ? p : top), hourly[0]);
   const sum = hourly.reduce((total, p) => total + p.aqi, 0);
   return {
     hours: hourly.length,

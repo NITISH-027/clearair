@@ -118,6 +118,7 @@ test('the forecast marks the cleanest two hours and gives screen readers a table
   assert.equal(best.length, 2);
   assert.equal(findAll(panel, (n) => n.tag === 'tr').length, 25);
   assert.match(textOf(panel), /Cleanest window to be outside/);
+  assert.match(textOf(panel), /Unhealthy/);
   assert.equal(renderForecast(plan, { hourly: [] }), null);
   assert.equal(renderForecast(plan, {}), null);
   const none = renderForecast({ ...plan, bestWindow: null }, air);
@@ -190,6 +191,7 @@ test('submitting a city builds the plan, shows it and re-enables the buttons', a
   form.dispatch('submit');
   assert.equal(node('submit').disabled, true);
   assert.equal(node('locate').disabled, true);
+  assert.equal(form.attrs.get('aria-busy'), 'true');
   assert.match(node('status').textContent, /asking Gemini/);
   await flush();
   const body = JSON.parse(calls[0].init.body);
@@ -202,6 +204,7 @@ test('submitting a city builds the plan, shows it and re-enables the buttons', a
   assert.match(node('status').textContent, /Plan ready for Delhi\. AQI 180/);
   assert.equal(node('submit').disabled, false);
   assert.equal(node('locate').disabled, false);
+  assert.equal(form.attrs.get('aria-busy'), undefined);
   route(() => planReply({ air: response({ source: 'manual' }).air }));
   form.dispatch('submit');
   await flush();
@@ -273,7 +276,20 @@ test('profile problems set aria-invalid, focus the invalid input and nothing is 
   assert.match(node('cadr-error').textContent, /Purifier/);
   assert.equal(calls.length, 0);
   form.controls.purifier.checked = false;
+  form.controls.purifier.dispatch('change');
+  assert.equal(form.controls.cadr.attrs.get('aria-invalid'), undefined);
+  assert.equal(node('cadr-error').hidden, true);
   form.controls.cadr.value = '200';
+  form.controls.commuteHours.value = '12';
+  form.dispatch('submit');
+  assert.equal(form.controls.commuteHours.attrs.get('aria-invalid'), 'true');
+  form.controls.mode.value = 'wfh';
+  form.controls.mode.dispatch('change');
+  assert.equal(form.controls.commuteHours.attrs.get('aria-invalid'), undefined);
+  assert.equal(node('routine-error').hidden, true);
+  form.controls.mode.value = 'bus';
+  form.controls.mode.dispatch('change');
+  form.controls.commuteHours.value = '1';
 });
 
 test('invalid manual AQI opens a collapsed details parent and scrollIntoView respects reduced motion', async () => {

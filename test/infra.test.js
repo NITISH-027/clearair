@@ -21,6 +21,16 @@ test('TtlCache expires entries and bounds its size', () => {
   assert.equal(cache.get('b', 1), undefined);
 });
 
+test('TtlCache prunes expired entries before evicting live entries at capacity', () => {
+  const cache = new TtlCache(1000, 2);
+  cache.set('expired', 1, 0);
+  cache.set('live', 2, 500);
+  cache.set('fresh', 3, 1200);
+  assert.equal(cache.get('expired', 1200), undefined);
+  assert.equal(cache.get('live', 1200), 2);
+  assert.equal(cache.get('fresh', 1200), 3);
+});
+
 test('TtlCache.getOrLoad shares one in-flight load and caches the result', async () => {
   const cache = new TtlCache(60_000, 10);
   let calls = 0;
@@ -187,6 +197,7 @@ test('corsHeaders allows same-origin and listed origins and rejects others', () 
     (e) => e instanceof HttpError && e.status === 403,
   );
   assert.throws(() => corsHeaders({ headers: { origin: 'null', host: 'h:1' } }, allow), HttpError);
+  assert.throws(() => corsHeaders({ headers: { origin: 'file://', host: 'h:1' } }, allow), HttpError);
   assert.throws(() => corsHeaders({ headers: { origin: 'file://', host: '' } }, allow), HttpError);
   assert.throws(() => corsHeaders({ headers: { origin: 'javascript:alert(1)', host: '' } }, allow), HttpError);
 });

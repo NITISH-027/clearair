@@ -45,6 +45,13 @@ export class TtlCache {
    */
   set(key, value, now = Date.now()) {
     this.map.delete(key);
+    if (this.map.size >= this.maxEntries) {
+      for (const [k, entry] of this.map) {
+        if (entry.expires <= now) {
+          this.map.delete(k);
+        }
+      }
+    }
     const oldest = this.map.keys().next().value;
     if (this.map.size >= this.maxEntries && oldest !== undefined) {
       this.map.delete(oldest);

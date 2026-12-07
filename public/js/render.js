@@ -6,6 +6,10 @@ import { el } from './dom.js';
 import { renderForecast } from './render-forecast.js';
 import { renderMethod } from './render-method.js';
 
+const AQI_MASK_THRESHOLD = 100;
+const MIN_BAR_PERCENT = 2;
+const FULL_PERCENT = 100;
+
 /** @param {import('/shared/types.js').Place} place */
 function placeLabel(place) {
   return [place.name, place.country].filter(Boolean).join(', ');
@@ -31,7 +35,7 @@ function renderAqiCard(plan, air) {
     meta.append(el('p', { class: 'fine', text: `PM2.5 ${Math.round(air.current.pm25)} ug/m3 now. Model forecast, not a street monitor.` }));
   }
   const art =
-    plan.aqi > 100
+    plan.aqi > AQI_MASK_THRESHOLD
       ? el('img', { class: 'result-art', src: '/img/mask.webp', alt: '', 'aria-hidden': 'true', width: '480', height: '343' })
       : el('img', { class: 'result-art', src: '/img/house.webp', alt: '', 'aria-hidden': 'true', width: '480', height: '479' });
   return el('section', { class: 'panel aqi-card', 'aria-labelledby': 'aqi-title' }, [badge, meta, art]);
@@ -46,7 +50,7 @@ function renderGemini(ai) {
     el('li', { class: 'item' }, [
       el('h3', {}, [s.title, ' ', el('span', { class: 'tag', text: `${s.when}, ${s.category}` })]),
       el('p', { text: s.action }),
-      el('p', { class: 'why' }, [el('b', { text: 'Why: ' }), s.why]),
+      el('p', { class: 'why' }, [el('strong', { text: 'Why: ' }), s.why]),
     ]),
   );
   const children = [
@@ -100,7 +104,7 @@ function renderExposure(plan) {
    */
   const bar = (label, value, cls) => {
     const fill = el('div', { class: 'bar-fill' });
-    fill.style.setProperty('--w', `${Math.max(2, Math.round((value / max) * 100))}%`);
+    fill.style.setProperty('--w', `${Math.max(MIN_BAR_PERCENT, Math.round((value / max) * FULL_PERCENT))}%`);
     return el('div', { class: `bar-row ${cls}` }, [
       el('span', { class: 'bar-label', text: label }),
       el('div', { class: 'bar-track', 'aria-hidden': 'true' }, [fill]),
@@ -132,7 +136,7 @@ function renderItem(item) {
   const node = el('li', { class: 'item' }, [
     title,
     el('p', { text: item.action }),
-    el('p', { class: 'why' }, [el('b', { text: 'Why: ' }), item.why]),
+    el('p', { class: 'why' }, [el('strong', { text: 'Why: ' }), item.why]),
   ]);
   if (item.note) {
     node.append(el('p', { class: 'note', text: item.note }));

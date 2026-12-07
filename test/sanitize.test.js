@@ -54,6 +54,7 @@ test('sanitizeNotes strips structure characters and caps length at 200', () => {
 test('sanitizeText removes control and zero-width characters and collapses space', () => {
   assert.equal(sanitizeText('a\u0000b\u200bc\n\n d\t e', 50), 'a bc d e');
   assert.equal(sanitizeText(123, 5), '');
+  assert.equal(looksLikeInjection('a < b walk my dog'), false);
 });
 
 test('sanitizeLabel keeps names readable and drops symbols', () => {
