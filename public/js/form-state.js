@@ -64,15 +64,21 @@ function loadSaved() {
  * @param {import('/shared/types.js').Profile} p validated profile
  */
 function fillForm(form, p) {
-  for (const [name, checked] of Object.entries(p.household))
-    /** @type {HTMLInputElement} */ (form.elements.namedItem(name)).checked = checked;
+  for (const [name, checked] of Object.entries(p.household)) {
+    const control = form.elements.namedItem(name);
+    if (control && 'checked' in control) {
+      control.checked = checked;
+    }
+  }
   form.elements.mode.value = p.commute.mode;
   form.elements.commuteHours.value = String(p.commute.hours);
   form.elements.exerciseHours.value = String(p.exercise.outdoorHours);
   form.elements.cooking.value = p.home.cooking;
   form.elements.windows.value = p.home.windows;
   form.elements.purifier.checked = p.home.purifier;
-  if (p.home.purifier) form.elements.cadr.value = String(p.home.purifierCadr);
+  if (p.home.purifier) {
+    form.elements.cadr.value = String(p.home.purifierCadr);
+  }
 }
 
 /**
@@ -81,9 +87,15 @@ function fillForm(form, p) {
  */
 export function restoreForm({ form, cityInput }) {
   const saved = loadSaved();
-  if (!saved) return;
+  if (!saved) {
+    return;
+  }
   const check = validateProfile(saved.profile);
-  if (!check.ok) return;
-  if (typeof saved.city === 'string' && validateCity(saved.city).ok) cityInput.value = saved.city;
-  fillForm(form, /** @type {import('/shared/types.js').Profile} */ (check.value));
+  if (!check.ok) {
+    return;
+  }
+  if (typeof saved.city === 'string' && validateCity(saved.city).ok) {
+    cityInput.value = saved.city;
+  }
+  fillForm(form, check.value);
 }

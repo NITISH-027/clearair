@@ -136,5 +136,7 @@ test('small helpers behave on edge input', () => {
 test('parsePort accepts whole ports 1 to 65535 and falls back otherwise', () => {
   assert.equal(parsePort('3000'), 3000);
   assert.equal(parsePort('65535'), 65535);
-  for (const bad of [undefined, '', 'abc', '0', '-1', '65536', '80.5']) assert.equal(parsePort(bad), 8080);
+  for (const bad of [undefined, '', 'abc', '0', '-1', '65536', '80.5']) {
+    assert.equal(parsePort(bad), 8080);
+  }
 });

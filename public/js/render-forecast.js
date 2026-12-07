@@ -26,7 +26,9 @@ const part = (iso, { start, end }) => iso.slice(start, end);
  * @returns {boolean}
  */
 function isBestHour(point, bestWindow) {
-  if (!bestWindow) return false;
+  if (!bestWindow) {
+    return false;
+  }
   const start = Number(part(bestWindow.startTime, HOUR_SLICE));
   const hour = Number(part(point.time, HOUR_SLICE));
   return part(point.time, DAY_SLICE) === part(bestWindow.startTime, DAY_SLICE) && (hour === start || hour === start + 1);
@@ -71,7 +73,7 @@ const caption = (bestWindow) =>
   el(
     'p',
     bestWindow
-      ? { text: `Cleanest window to be outside: ${bestWindow.label} (outlined bars).` }
+      ? { text: `Cleanest window to be outside: ${bestWindow.label}.` }
       : { class: 'fine', text: 'No clean window stands out today.' },
   );
 
@@ -82,14 +84,19 @@ const caption = (bestWindow) =>
  * @returns {HTMLElement|null}
  */
 export function renderForecast(plan, air) {
-  if (!Array.isArray(air.hourly) || air.hourly.length === 0) return null;
+  if (!Array.isArray(air.hourly) || air.hourly.length === 0) {
+    return null;
+  }
+  const first = air.hourly[0];
+  const last = air.hourly[air.hourly.length - 1];
+  if (!first || !last) {
+    return null;
+  }
   const chart = el(
     'div',
     { class: 'forecast', 'aria-hidden': 'true' },
     air.hourly.map((p) => chartColumn(p, plan)),
   );
-  const first = air.hourly[0];
-  const last = air.hourly[air.hourly.length - 1];
   return el('section', { class: 'panel', 'aria-labelledby': 'forecast-title' }, [
     el('h2', { id: 'forecast-title', text: 'The next 24 hours' }),
     chart,

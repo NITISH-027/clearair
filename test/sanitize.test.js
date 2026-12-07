@@ -20,7 +20,9 @@ const PAYLOADS = [
 ];
 
 test('injection payloads are detected, including zero-width and markup tricks', () => {
-  for (const payload of PAYLOADS) assert.equal(looksLikeInjection(payload), true, payload);
+  for (const payload of PAYLOADS) {
+    assert.equal(looksLikeInjection(payload), true, payload);
+  }
 });
 
 test('ordinary notes are not flagged', () => {

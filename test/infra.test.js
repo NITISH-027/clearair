@@ -64,12 +64,16 @@ test('RateLimiter blocks after the limit and resets after its window', () => {
 
 test('RateLimiter prunes expired keys and never grows without bound', () => {
   const rl = new RateLimiter(1000, 3);
-  for (let i = 0; i < 4; i += 1) rl.allow(`k${i}`, 5, 0);
+  for (let i = 0; i < 4; i += 1) {
+    rl.allow(`k${i}`, 5, 0);
+  }
   rl.allow('fresh', 5, 5000);
   assert.ok(rl.hits.size <= 2);
   const full = new RateLimiter(1_000_000, 2);
-  for (let i = 0; i < 6; i += 1) full.allow(`k${i}`, 5, 0);
-  assert.ok(full.hits.size <= 3);
+  for (let i = 0; i < 6; i += 1) {
+    full.allow(`k${i}`, 5, 0);
+  }
+  assert.ok(full.hits.size <= 2);
 });
 
 test('backoffDelay doubles, caps and jitters', () => {
@@ -213,8 +217,10 @@ test('withRetry uses a real timer by default', async () => {
 
 test('RateLimiter evicts the oldest keys and keeps limits on newer keys', () => {
   const rl = new RateLimiter(1_000_000, 2);
-  for (let i = 0; i < 5; i += 1) rl.allow(`k${i}`, 1, 0);
-  assert.ok(rl.hits.size <= 3);
+  for (let i = 0; i < 5; i += 1) {
+    rl.allow(`k${i}`, 1, 0);
+  }
+  assert.ok(rl.hits.size <= 2);
   assert.equal(rl.hits.has('k0'), false);
   assert.equal(rl.allow('k4', 1, 1), false, 'a recent key is still limited');
 });

@@ -7,8 +7,12 @@ export const json = (data, ok = true, status = ok ? 200 : 500) => ({ ok, status,
  * Pick the handler for a call. An array handler is consumed one call at a time; the last entry repeats.
  */
 function nextHandler(queues, match, handler) {
-  if (!Array.isArray(handler)) return handler;
-  if (!queues.has(match)) queues.set(match, [...handler]);
+  if (!Array.isArray(handler)) {
+    return handler;
+  }
+  if (!queues.has(match)) {
+    queues.set(match, [...handler]);
+  }
   const queue = queues.get(match);
   return queue.length > 1 ? queue.shift() : queue[0];
 }
@@ -20,10 +24,16 @@ export function fakeFetch(handlers) {
   const impl = async (url, init) => {
     calls.push({ url: String(url), init });
     const hit = handlers.find(([match]) => String(url).includes(match));
-    if (!hit) return json({}, false, 404);
+    if (!hit) {
+      return json({}, false, 404);
+    }
     const h = nextHandler(queues, hit[0], hit[1]);
-    if (typeof h === 'function') return h(url, init);
-    if (h instanceof Error) throw h;
+    if (typeof h === 'function') {
+      return h(url, init);
+    }
+    if (h instanceof Error) {
+      throw h;
+    }
     return h;
   };
   impl.calls = calls;

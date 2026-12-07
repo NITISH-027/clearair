@@ -16,10 +16,11 @@ const originDenied = () => new HttpError(403, 'origin_not_allowed', 'Origin not 
  */
 export function clientKey(req, trustProxy) {
   if (trustProxy) {
-    const forwarded = String(req.headers['x-forwarded-for'] ?? '')
-      .split(',')[0]
-      .trim();
-    if (isIP(forwarded)) return forwarded;
+    const first = String(req.headers['x-forwarded-for'] ?? '').split(',')[0];
+    const forwarded = first ? first.trim() : '';
+    if (isIP(forwarded)) {
+      return forwarded;
+    }
   }
   return req.socket.remoteAddress ?? 'unknown';
 }
@@ -30,7 +31,9 @@ export function clientKey(req, trustProxy) {
  * @returns {Set<string>}
  */
 export function parseAllowedOrigins(value) {
-  if (typeof value !== 'string') return new Set();
+  if (typeof value !== 'string') {
+    return new Set();
+  }
   return new Set(
     value
       .split(',')
@@ -50,7 +53,9 @@ function hostOf(origin) {
   } catch {
     throw originDenied();
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw originDenied();
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw originDenied();
+  }
   return url.host;
 }
 
@@ -63,9 +68,15 @@ function hostOf(origin) {
  */
 export function corsHeaders(req, allowedOrigins) {
   const origin = req.headers.origin;
-  if (!origin) return {};
-  if (req.headers.host && hostOf(origin) === req.headers.host) return {};
-  if (!allowedOrigins.has(origin)) throw originDenied();
+  if (!origin) {
+    return {};
+  }
+  if (req.headers.host && hostOf(origin) === req.headers.host) {
+    return {};
+  }
+  if (!allowedOrigins.has(origin)) {
+    throw originDenied();
+  }
   return {
     'Access-Control-Allow-Origin': origin,
     Vary: 'Origin',

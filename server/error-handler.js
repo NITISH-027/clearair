@@ -15,11 +15,13 @@ import { logger } from './logger.js';
  */
 export function handleError(res, err) {
   const known = err instanceof HttpError;
-  if (!known) logger.error('unhandled_error', { name: err instanceof Error ? err.name : typeof err });
+  if (!known) {
+    logger.error('unhandled_error', { name: err instanceof Error ? err.name : typeof err });
+  }
   const status = known ? err.status : 500;
   sendJson(res, {
     status,
     body: { error: known ? err.code : 'internal_error', message: known ? err.message : 'Something went wrong.' },
-    headers: /** @type {Record<string, string>} */ (ERROR_HEADERS.get(status) ?? {}),
+    headers: ERROR_HEADERS.get(status) ?? {},
   });
 }

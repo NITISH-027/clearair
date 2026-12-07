@@ -48,7 +48,7 @@ function fallback(reason, { notice, detail } = {}) {
   return {
     source: 'fallback',
     reason,
-    label: FALLBACK_LABELS.get(reason) ?? /** @type {string} */ (FALLBACK_LABELS.get('api_error')),
+    label: FALLBACK_LABELS.get(reason) ?? 'The AI service is unavailable. This is the rule-based plan.',
     ...(notice ? { notice } : {}),
     ...(detail ? { detail } : {}),
   };
@@ -81,8 +81,12 @@ async function aiFor(deps, { plan, air, profile, notes, clientId }) {
   const facts = buildFacts({ plan, air, profile });
   const key = aiCacheKey(deps.env.GEMINI_MODEL || DEFAULT_MODEL, facts, notes.value);
   const cached = deps.aiCache.get(key);
-  if (cached) return cached;
-  if (!deps.aiLimiter.allow(clientId, AI_LIMIT_PER_MINUTE)) return fallback('rate_limited');
+  if (cached) {
+    return cached;
+  }
+  if (!deps.aiCache.pending.has(key) && !deps.aiLimiter.allow(clientId, AI_LIMIT_PER_MINUTE)) {
+    return fallback('rate_limited');
+  }
   return deps.aiCache.getOrLoad(
     key,
     () => askGemini(deps, { facts, notes: notes.value }),
@@ -97,8 +101,12 @@ async function aiFor(deps, { plan, air, profile, notes, clientId }) {
  * @returns {Promise<import('../shared/types.js').AiBlock>}
  */
 async function chooseAi(deps, { plan, air, request, clientId }) {
-  if (!request.useAi) return { source: 'off', label: AI_OFF_LABEL };
-  if (!deps.aiEnabled) return fallback('no_api_key');
+  if (!request.useAi) {
+    return { source: 'off', label: AI_OFF_LABEL };
+  }
+  if (!deps.aiEnabled) {
+    return fallback('no_api_key');
+  }
   const { profile, notes } = request;
   return aiFor(deps, { plan, air, profile, notes, clientId });
 }
@@ -114,7 +122,9 @@ async function createResponse(deps, request, clientId) {
   const { aqi, pm25 } = air.current;
   const plan = buildPlan(request.profile, { aqi, pm25, hourly: air.hourly, source: air.source });
   let ai = await chooseAi(deps, { plan, air, request, clientId });
-  if (request.notes.dropped && ai.source !== 'off') ai = { ...ai, notice: NOTE_DROPPED };
+  if (request.notes.dropped && ai.source !== 'off') {
+    ai = { ...ai, notice: NOTE_DROPPED };
+  }
   return { air, plan, ai };
 }
 

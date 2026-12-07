@@ -38,30 +38,47 @@ function collectBody(req, maxBytes, { resolve, reject }) {
   const chunks = [];
   /** @param {Error} err */
   const fail = (err) => {
-    if (settled) return;
+    if (settled) {
+      return;
+    }
     settled = true;
     chunks.length = 0;
     reject(err);
   };
   req.on('data', (chunk) => {
-    if (settled) return; // drain without buffering so the 413 can be delivered
+    if (settled) {
+      return; // drain without buffering so the 413 can be delivered
+    }
     size += chunk.length;
-    if (size <= maxBytes) chunks.push(chunk);
-    else fail(tooLargeError());
-  });
-  req.on('end', () => {
-    if (settled) return;
-    settled = true;
-    try {
-      resolve(parseJson(Buffer.concat(chunks)));
-    } catch (err) {
-      reject(/** @type {Error} */ (err));
+    if (size <= maxBytes) {
+      chunks.push(chunk);
+    } else {
+      fail(tooLargeError());
     }
   });
+  req.on('end', () => finishBody(chunks, settled, { resolve, reject: (err) => fail(err) }));
   req.on('error', () => fail(badRequestError()));
   req.on('close', () => {
-    if (!req.complete) fail(badRequestError());
+    if (!req.complete) {
+      fail(badRequestError());
+    }
   });
+}
+
+/**
+ * @param {Buffer[]} chunks
+ * @param {boolean} alreadySettled
+ * @param {{resolve: (value: unknown) => void, reject: (reason: Error) => void}} settle
+ */
+function finishBody(chunks, alreadySettled, { resolve, reject }) {
+  if (alreadySettled) {
+    return;
+  }
+  try {
+    resolve(parseJson(Buffer.concat(chunks)));
+  } catch (err) {
+    reject(/** @type {Error} */ (err));
+  }
 }
 
 /**

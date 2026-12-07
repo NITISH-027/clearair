@@ -32,8 +32,8 @@ function renderAqiCard(plan, air) {
   }
   const art =
     plan.aqi > 100
-      ? el('img', { class: 'result-art', src: '/img/mask.webp', alt: '', width: '480', height: '343' })
-      : el('img', { class: 'result-art', src: '/img/house.webp', alt: '', width: '480', height: '479' });
+      ? el('img', { class: 'result-art', src: '/img/mask.webp', alt: '', 'aria-hidden': 'true', width: '480', height: '343' })
+      : el('img', { class: 'result-art', src: '/img/house.webp', alt: '', 'aria-hidden': 'true', width: '480', height: '479' });
   return el('section', { class: 'panel aqi-card', 'aria-labelledby': 'aqi-title' }, [badge, meta, art]);
 }
 
@@ -55,7 +55,9 @@ function renderGemini(ai) {
     el('p', { class: 'summary', text: ai.summary }),
     el('ul', { class: 'items' }, steps),
   ];
-  if (ai.notice) children.splice(2, 0, el('p', { class: 'fine', text: ai.notice }));
+  if (ai.notice) {
+    children.splice(2, 0, el('p', { class: 'fine', text: ai.notice }));
+  }
   return el('section', { class: 'panel ai-banner', 'aria-labelledby': 'ai-title' }, children);
 }
 
@@ -69,7 +71,9 @@ function renderFallback(ai) {
     el('span', { class: 'badge fallback', text: ai.source === 'off' ? 'Rule-based plan' : 'Rule-based fallback plan' }),
     el('p', { text: ai.label }),
   ];
-  if (ai.notice) children.push(el('p', { class: 'fine', text: ai.notice }));
+  if (ai.notice) {
+    children.push(el('p', { class: 'fine', text: ai.notice }));
+  }
   if (ai.source === 'fallback' && ai.reason) {
     const detail = ai.detail ? ` (${ai.detail})` : '';
     children.push(el('p', { class: 'fine', text: `Reason: ${ai.reason}${detail}` }));
@@ -108,7 +112,7 @@ function renderExposure(plan) {
       ? `Following the steps below could cut the PM2.5 you inhale today by about ${e.reductionPercent}%.`
       : 'Your current habits already keep the PM2.5 you inhale low today.';
   return el('section', { class: 'panel', 'aria-labelledby': 'exposure-title' }, [
-    el('img', { class: 'result-art float', src: '/img/purifier.webp', alt: '', width: '408', height: '520' }),
+    el('img', { class: 'result-art float', src: '/img/purifier.webp', alt: '', 'aria-hidden': 'true', width: '408', height: '520' }),
     el('h2', { id: 'exposure-title', text: 'What your choices change' }),
     el('p', { class: 'big-number', text: `${e.reductionPercent}%` }),
     el('p', { text: headline }),
@@ -122,13 +126,17 @@ function renderExposure(plan) {
 /** @param {import('/shared/types.js').PlanItem} item */
 function renderItem(item) {
   const title = el('h3', { text: item.title });
-  if (item.impactPercent) title.append(el('span', { class: 'impact', text: `about ${item.impactPercent}% less` }));
+  if (item.impactPercent) {
+    title.append(el('span', { class: 'impact', text: `about ${item.impactPercent}% less` }));
+  }
   const node = el('li', { class: 'item' }, [
     title,
     el('p', { text: item.action }),
     el('p', { class: 'why' }, [el('b', { text: 'Why: ' }), item.why]),
   ]);
-  if (item.note) node.append(el('p', { class: 'note', text: item.note }));
+  if (item.note) {
+    node.append(el('p', { class: 'note', text: item.note }));
+  }
   return node;
 }
 
@@ -151,9 +159,13 @@ export function renderResults({ air, plan, ai }) {
   const frag = document.createDocumentFragment();
   frag.append(renderAqiCard(plan, air), renderAi(ai));
   const forecast = renderForecast(plan, air);
-  if (forecast) frag.append(forecast);
+  if (forecast) {
+    frag.append(forecast);
+  }
   frag.append(renderExposure(plan));
-  for (const section of renderSections(plan)) frag.append(section);
+  for (const section of renderSections(plan)) {
+    frag.append(section);
+  }
   frag.append(renderMethod());
   return frag;
 }

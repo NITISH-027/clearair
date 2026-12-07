@@ -48,6 +48,9 @@ export function indoorConcentration({ outdoor, airChanges, cadr = 0, source = 0,
   return (HOME.penetration * airChanges * outdoor + source / volume) / loss;
 }
 
+const KITCHEN_EMISSIONS = new Map(Object.entries(KITCHEN.emission));
+const COMMUTE_MODES_MAP = new Map(Object.entries(MODES));
+
 /**
  * Indoor concentration for the home, blending the purifier room and the rest.
  * @param {number} pm25
@@ -59,7 +62,9 @@ function homeConcentration(pm25, profile, flags) {
   const closed = flags.windowsClosed || profile.home.windows === 'closed';
   const airChanges = closed ? HOME.airChanges.closed : HOME.airChanges.open;
   const plain = indoorConcentration({ outdoor: pm25, airChanges });
-  if (!(flags.purifier || profile.home.purifier)) return plain;
+  if (!(flags.purifier || profile.home.purifier)) {
+    return plain;
+  }
   const cadr = profile.home.purifierCadr || HOME.defaultCadr;
   const filtered = indoorConcentration({ outdoor: pm25, airChanges, cadr });
   return HOME.purifierCoverage * filtered + (1 - HOME.purifierCoverage) * plain;
@@ -72,9 +77,7 @@ function homeConcentration(pm25, profile, flags) {
  * @returns {number}
  */
 function kitchenIncrement(profile, flags) {
-  const source = flags.cleanCooking
-    ? KITCHEN.emission.induction
-    : (/** @type {Record<string, number>} */ (KITCHEN.emission)[profile.home.cooking] ?? 0);
+  const source = flags.cleanCooking ? KITCHEN.emission.induction : (KITCHEN_EMISSIONS.get(profile.home.cooking) ?? 0);
   const airChanges = flags.cookingVent ? KITCHEN.airChanges.fan : KITCHEN.airChanges.normal;
   return source / (KITCHEN.volume * (airChanges + HOME.deposition));
 }
@@ -87,7 +90,9 @@ function kitchenIncrement(profile, flags) {
  * @returns {number}
  */
 function exerciseConcentration(ctx, flags, indoor) {
-  if (flags.exerciseIndoors) return indoor;
+  if (flags.exerciseIndoors) {
+    return indoor;
+  }
   const best = typeof ctx.bestPm25 === 'number' && Number.isFinite(ctx.bestPm25) ? ctx.bestPm25 : null;
   return flags.shiftExercise && best !== null ? Math.min(ctx.pm25, best) : ctx.pm25;
 }
@@ -108,7 +113,7 @@ const segment = (conc, rate, hours) => ({ conc, rate, hours });
  */
 function daySegments(ctx, flags, indoor) {
   const { pm25, profile } = ctx;
-  const mode = /** @type {Record<string, typeof MODES.wfh>} */ (MODES)[profile.commute.mode] ?? MODES.wfh;
+  const mode = COMMUTE_MODES_MAP.get(profile.commute.mode) ?? MODES.wfh;
   const commuteHours = profile.commute.hours;
   const exerciseHours = profile.exercise.outdoorHours;
   const penetration = flags.mask && mode.open ? 1 / MASK.assignedProtectionFactor : 1;
@@ -144,6 +149,8 @@ export function exposureDetail(ctx, flags = {}) {
  * @returns {number}
  */
 export function percentReduction(before, after) {
-  if (before > 0) return Math.max(0, Math.round(((before - after) / before) * 100));
+  if (before > 0) {
+    return Math.max(0, Math.round(((before - after) / before) * 100));
+  }
   return 0;
 }

@@ -46,7 +46,9 @@ export async function fetchJson(fetchImpl, url, { init = {}, timeoutMs = UPSTREA
   } catch (err) {
     throw new UpstreamError(isTimeout(err) ? 'timeout' : 'network');
   }
-  if (!response.ok) throw new UpstreamError('status', response.status, await readErrorDetail(response));
+  if (!response.ok) {
+    throw new UpstreamError('status', response.status, await readErrorDetail(response));
+  }
   try {
     return await response.json();
   } catch {

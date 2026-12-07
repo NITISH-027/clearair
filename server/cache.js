@@ -28,7 +28,9 @@ export class TtlCache {
    */
   get(key, now = Date.now()) {
     const hit = this.map.get(key);
-    if (!hit) return undefined;
+    if (!hit) {
+      return undefined;
+    }
     if (hit.expires <= now) {
       this.map.delete(key);
       return undefined;
@@ -44,7 +46,9 @@ export class TtlCache {
   set(key, value, now = Date.now()) {
     this.map.delete(key);
     const oldest = this.map.keys().next().value;
-    if (this.map.size >= this.maxEntries && oldest !== undefined) this.map.delete(oldest);
+    if (this.map.size >= this.maxEntries && oldest !== undefined) {
+      this.map.delete(oldest);
+    }
     this.map.set(key, { value, expires: now + this.ttlMs });
   }
 
@@ -58,13 +62,19 @@ export class TtlCache {
    */
   async getOrLoad(key, loader, shouldCache = () => true) {
     const cached = this.get(key);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      return cached;
+    }
     const inflight = this.pending.get(key);
-    if (inflight) return inflight;
+    if (inflight) {
+      return inflight;
+    }
     const promise = (async () => {
       try {
         const value = await loader();
-        if (shouldCache(value)) this.set(key, value);
+        if (shouldCache(value)) {
+          this.set(key, value);
+        }
         return value;
       } finally {
         this.pending.delete(key);

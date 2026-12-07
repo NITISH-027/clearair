@@ -41,7 +41,9 @@ function handleConfig(_req, res, { ctx, cors }) {
  */
 async function handlePlan(req, res, { ctx, cors }) {
   const key = clientKey(req, ctx.trustProxy);
-  if (!ctx.limiter.allow(`plan:${key}`, PLAN_LIMIT_PER_MINUTE)) throw new RateLimitError();
+  if (!ctx.limiter.allow(`plan:${key}`, PLAN_LIMIT_PER_MINUTE)) {
+    throw new RateLimitError();
+  }
   const request = parsePlanRequest(await readJsonBody(req));
   const body = await ctx.service.createResponse(request, `ai:${key}`);
   sendJson(res, { status: 200, body, headers: cors });
@@ -61,13 +63,17 @@ const API_ROUTES = new Map([
 async function handleApi(req, res, { ctx, pathname }) {
   const cors = corsHeaders(req, ctx.allowedOrigins);
   const route = API_ROUTES.get(pathname);
-  if (!route) throw new NotFoundError();
+  if (!route) {
+    throw new NotFoundError();
+  }
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { ...SECURITY_HEADERS, ...cors });
     res.end();
     return;
   }
-  if (req.method !== route.method) throw methodNotAllowed(route.method);
+  if (req.method !== route.method) {
+    throw methodNotAllowed(route.method);
+  }
   await route.handle(req, res, { ctx, cors });
 }
 
@@ -77,7 +83,9 @@ async function handleApi(req, res, { ctx, pathname }) {
  * @param {{ctx: RouteContext, pathname: string}} call
  */
 function handleStatic(req, res, { ctx, pathname }) {
-  if (req.method !== 'GET' && req.method !== 'HEAD') throw methodNotAllowed('GET');
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    throw methodNotAllowed('GET');
+  }
   sendStaticFile(req, res, findStaticFile(ctx.staticFiles, pathname));
 }
 
@@ -87,7 +95,9 @@ function handleStatic(req, res, { ctx, pathname }) {
  * @param {import('node:http').ServerResponse} res
  */
 function handleHealth(req, res) {
-  if (req.method !== 'GET' && req.method !== 'HEAD') throw methodNotAllowed('GET');
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    throw methodNotAllowed('GET');
+  }
   sendJson(res, { status: 200, body: { ok: true } });
 }
 
@@ -111,8 +121,12 @@ function requestPathname(rawUrl) {
 export function createRouter(ctx) {
   return async (req, res) => {
     const pathname = requestPathname(req.url);
-    if (pathname === '/healthz') return handleHealth(req, res);
-    if (pathname.startsWith('/api/')) return handleApi(req, res, { ctx, pathname });
+    if (pathname === '/healthz') {
+      return handleHealth(req, res);
+    }
+    if (pathname.startsWith('/api/')) {
+      return handleApi(req, res, { ctx, pathname });
+    }
     return handleStatic(req, res, { ctx, pathname });
   };
 }

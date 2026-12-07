@@ -234,7 +234,7 @@ test('a hostile place name from the geocoder is cleaned before reaching the prom
 
 test('malformed Gemini JSON is recovered, or falls back after repeated failures', async () => {
   const recover = liveFetch([
-    ['generateContent', [geminiReply('{"oops"'), geminiReply('```json\n' + JSON.stringify(goodAiPlan) + '\n```')]],
+    ['generateContent', [geminiReply('{"oops"'), geminiReply(`\`\`\`json\n${JSON.stringify(goodAiPlan)}\n\`\`\``)]],
   ]);
   await withServer({ fetchImpl: recover, env: aiEnv }, async (base, { slept }) => {
     const body = await (await postPlan(base, { city: 'Chennai', profile: profileBody() })).json();
@@ -328,7 +328,9 @@ test('Gemini calls are rate limited per client, with a labelled fallback', async
 test('the plan endpoint itself is rate limited with Retry-After', async () => {
   await withServer({ env: {} }, async (base) => {
     let last;
-    for (let i = 0; i < 21; i += 1) last = await postPlan(base, { aqi: 100, profile: profileBody() });
+    for (let i = 0; i < 21; i += 1) {
+      last = await postPlan(base, { aqi: 100, profile: profileBody() });
+    }
     assert.equal(last.status, 429);
     assert.equal(last.headers.get('retry-after'), '60');
   });

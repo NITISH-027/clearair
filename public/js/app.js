@@ -66,8 +66,11 @@ function showError(node, input, message) {
   node.textContent = message ?? '';
   node.hidden = !message;
   if (input) {
-    if (message) input.setAttribute(ARIA_INVALID, 'true');
-    else input.removeAttribute(ARIA_INVALID);
+    if (message) {
+      input.setAttribute(ARIA_INVALID, 'true');
+    } else {
+      input.removeAttribute(ARIA_INVALID);
+    }
   }
 }
 
@@ -86,7 +89,9 @@ function syncRoutine(ui) {
   const { elements } = ui.form;
   const home = elements.mode.value === 'wfh';
   elements.commuteHours.disabled = home;
-  if (home) elements.commuteHours.value = '0';
+  if (home) {
+    elements.commuteHours.value = '0';
+  }
 }
 
 /** @param {Ui} ui */
@@ -116,8 +121,12 @@ function show(ui, result) {
  */
 function profileErrorTarget(ui, message) {
   const { elements } = ui.form;
-  if (message.startsWith('Purifier')) return { node: ui.cadrError, input: elements.cadr };
-  if (message.startsWith('Outdoor')) return { node: ui.routineError, input: elements.exerciseHours };
+  if (message.startsWith('Purifier')) {
+    return { node: ui.cadrError, input: elements.cadr };
+  }
+  if (message.startsWith('Outdoor')) {
+    return { node: ui.routineError, input: elements.exerciseHours };
+  }
   return { node: ui.routineError, input: elements.commuteHours };
 }
 
@@ -132,7 +141,9 @@ function checkedProfile(ui) {
   elements.exerciseHours.removeAttribute(ARIA_INVALID);
   showError(ui.cadrError, elements.cadr, '');
   const profile = validateProfile(readProfile(ui.form));
-  if (profile.ok) return /** @type {import('/shared/types.js').Profile} */ (profile.value);
+  if (profile.ok) {
+    return profile.value;
+  }
   const message = profile.errors[0];
   const { node, input } = profileErrorTarget(ui, message);
   showError(node, input, message);
@@ -148,7 +159,9 @@ function checkedProfile(ui) {
  */
 async function run(ui, where) {
   const profile = checkedProfile(ui);
-  if (!profile) return;
+  if (!profile) {
+    return;
+  }
   setBusy(ui, true);
   // When the server has no AI key, still ask: the response then labels the rule-based plan clearly.
   const useAi = ui.aiToggle.hidden || ui.form.elements.useAi.checked;
@@ -170,12 +183,26 @@ async function run(ui, where) {
 }
 
 /**
+ * Start `run` safely without leaving an unhandled rejection.
+ * @param {Ui} ui
+ * @param {Record<string, unknown>} where
+ */
+function launchRun(ui, where) {
+  run(ui, where).catch((err) => {
+    setBusy(ui, false);
+    setStatus(ui, messageOf(err), true);
+  });
+}
+
+/**
  * Ensure a collapsed parent <details> is opened before focusing a field inside it.
  * @param {HTMLElement} input
  */
 function openParentDetails(input) {
   const details = /** @type {HTMLDetailsElement|null} */ (input.closest?.('details') ?? null);
-  if (details) details.open = true;
+  if (details) {
+    details.open = true;
+  }
 }
 
 /**
@@ -186,10 +213,12 @@ function openParentDetails(input) {
 function submitManualAqi(ui) {
   const input = ui.aqiInput;
   const manual = input.value.trim();
-  if (manual === '') return false;
+  if (manual === '') {
+    return false;
+  }
   const aqi = validateAqi(manual);
   if (aqi.ok) {
-    run(ui, { aqi: aqi.value });
+    launchRun(ui, { aqi: aqi.value });
     return true;
   }
   showError(ui.aqiError, input, aqi.error);
@@ -208,10 +237,12 @@ function onSubmit(ui, event) {
   const { cityInput } = ui;
   showError(ui.cityError, cityInput, '');
   showError(ui.aqiError, ui.aqiInput, '');
-  if (submitManualAqi(ui)) return;
+  if (submitManualAqi(ui)) {
+    return;
+  }
   const city = validateCity(cityInput.value);
   if (city.ok) {
-    run(ui, { city: city.value });
+    launchRun(ui, { city: city.value });
     return;
   }
   showError(ui.cityError, cityInput, city.error);
@@ -263,11 +294,17 @@ export function initApp(doc, nav = globalThis.navigator) {
   syncRoutine(ui);
   syncPurifier(ui);
   syncNotesCount(ui);
-  fetchConfig().then((config) => {
-    ui.aiToggle.hidden = !config.aiEnabled;
-  });
+  fetchConfig()
+    .then((config) => {
+      ui.aiToggle.hidden = !config.aiEnabled;
+    })
+    .catch(() => {
+      ui.aiToggle.hidden = true;
+    });
   return ui;
 }
 
 // In a real page the form exists, so start up. A test imports this file without one.
-if (typeof document !== 'undefined' && document.getElementById('plan-form')) initApp(document);
+if (typeof document !== 'undefined' && document.getElementById('plan-form')) {
+  initApp(document);
+}

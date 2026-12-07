@@ -8,7 +8,7 @@ import { PLAN_LIMITS, STEP_CATEGORY, STEP_WHEN } from './ai-config.js';
 import { AiError } from './errors.js';
 
 /** @typedef {import('../shared/types.js').AiStep} AiStep */
-/** @typedef {{ok: boolean, value?: {summary: string, steps: AiStep[]}, errors: string[]}} AiPlanCheck */
+/** @typedef {{ok: true, value: {summary: string, steps: AiStep[]}, errors: string[]} | {ok: false, errors: string[]}} AiPlanCheck */
 
 const FENCE_START = /^```(?:json)?\s*/i;
 const FENCE = '```';
@@ -32,14 +32,16 @@ function jsonCandidates(text) {
   const unfenced = stripClosingFence(text.trim().replace(FENCE_START, ''));
   const start = unfenced.indexOf('{');
   const end = unfenced.lastIndexOf('}');
-  if (start === -1 || end <= start) return [unfenced];
+  if (start === -1 || end <= start) {
+    return [unfenced];
+  }
   const slice = unfenced.slice(start, end + 1);
   return [unfenced, slice, slice.replace(TRAILING_COMMA, '$1')];
 }
 
 /**
  * @param {string} candidate
- * @returns {object|null} a parsed plain object, or null
+ * @returns {Record<string, unknown>|null} a parsed plain object, or null
  */
 function tryParseObject(candidate) {
   try {
@@ -53,13 +55,17 @@ function tryParseObject(candidate) {
 /**
  * Parse model output, recovering from code fences, surrounding prose and trailing commas.
  * @param {unknown} text
- * @returns {object}
+ * @returns {Record<string, unknown>}
  */
 export function parseModelJson(text) {
-  if (typeof text !== 'string' || !text.trim()) throw new AiError('invalid_output');
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new AiError('invalid_output');
+  }
   for (const candidate of jsonCandidates(text)) {
     const parsed = tryParseObject(candidate);
-    if (parsed) return parsed;
+    if (parsed) {
+      return parsed;
+    }
   }
   throw new AiError('invalid_output');
 }
@@ -77,31 +83,51 @@ function cleanField(value, limits) {
 /**
  * @param {readonly string[]} allowed
  * @param {unknown} value
- * @returns {boolean} true when `value` is one of the allowed strings
+ * @returns {string|null} the value when allowed, else null
  */
-const isOneOf = (allowed, value) => typeof value === 'string' && allowed.includes(value);
+const enumField = (allowed, value) => (typeof value === 'string' && allowed.includes(value) ? value : null);
 
 /**
- * Validate one step. Returns the cleaned step and any problems.
+ * Collect validation error strings for one step.
+ * @param {{title: string|null, action: string|null, why: string|null, when: string|null, category: string|null}} fields
+ * @param {number} index
+ * @returns {string[]}
+ */
+function stepErrors({ title, action, why, when, category }, index) {
+  /** @type {string[]} */
+  const errors = [];
+  if (!title || !action || !why) {
+    errors.push(`step ${index} text invalid`);
+  }
+  if (!when) {
+    errors.push(`step ${index} when invalid`);
+  }
+  if (!category) {
+    errors.push(`step ${index} category invalid`);
+  }
+  return errors;
+}
+
+/**
+ * Validate one step. Returns the cleaned step or validation errors.
  * @param {unknown} raw
  * @param {number} index
  * @returns {{step?: AiStep, errors: string[]}}
  */
 function validateStep(raw, index) {
-  if (!isPlainObject(raw)) return { errors: [`step ${index} is not an object`] };
-  const step = {
-    title: cleanField(raw.title, PLAN_LIMITS.title),
-    action: cleanField(raw.action, PLAN_LIMITS.action),
-    why: cleanField(raw.why, PLAN_LIMITS.why),
-    when: raw.when,
-    category: raw.category,
-  };
-  /** @type {string[]} */
-  const errors = [];
-  if (!step.title || !step.action || !step.why) errors.push(`step ${index} text invalid`);
-  if (!isOneOf(STEP_WHEN, step.when)) errors.push(`step ${index} when invalid`);
-  if (!isOneOf(STEP_CATEGORY, step.category)) errors.push(`step ${index} category invalid`);
-  return { step: /** @type {AiStep} */ (step), errors };
+  if (!isPlainObject(raw)) {
+    return { errors: [`step ${index} is not an object`] };
+  }
+  const title = cleanField(raw.title, PLAN_LIMITS.title);
+  const action = cleanField(raw.action, PLAN_LIMITS.action);
+  const why = cleanField(raw.why, PLAN_LIMITS.why);
+  const when = enumField(STEP_WHEN, raw.when);
+  const category = enumField(STEP_CATEGORY, raw.category);
+  const errors = stepErrors({ title, action, why, when, category }, index);
+  if (!title || !action || !why || !when || !category) {
+    return { errors };
+  }
+  return { step: { title, action, why, when, category }, errors };
 }
 
 /**
@@ -110,23 +136,26 @@ function validateStep(raw, index) {
  * @returns {AiPlanCheck}
  */
 export function validateAiPlan(input) {
-  if (!isPlainObject(input)) return { ok: false, errors: ['Plan must be an object.'] };
+  if (!isPlainObject(input)) {
+    return { ok: false, errors: ['Plan must be an object.'] };
+  }
   /** @type {string[]} */
   const errors = [];
   const summary = cleanField(input.summary, PLAN_LIMITS.summary);
-  if (!summary) errors.push('summary missing or too short');
+  if (!summary) {
+    errors.push('summary missing or too short');
+  }
   if (!Array.isArray(input.steps) || input.steps.length < PLAN_LIMITS.minSteps) {
     errors.push(`need at least ${PLAN_LIMITS.minSteps} steps`);
     return { ok: false, errors };
   }
   const checked = input.steps.slice(0, PLAN_LIMITS.maxSteps).map(validateStep);
   errors.push(...checked.flatMap((c) => c.errors));
-  if (errors.length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    value: { summary: /** @type {string} */ (summary), steps: /** @type {AiStep[]} */ (checked.map((c) => c.step)) },
-    errors,
-  };
+  const steps = checked.flatMap((c) => (c.step ? [c.step] : []));
+  if (errors.length > 0 || !summary) {
+    return { ok: false, errors };
+  }
+  return { ok: true, value: { summary, steps }, errors };
 }
 
 /**
@@ -147,17 +176,19 @@ const firstCandidate = (data) => data?.candidates?.[0];
  */
 function candidateParts(data) {
   const candidate = firstCandidate(data);
-  if (!candidate || data?.promptFeedback?.blockReason) return null;
+  if (!candidate || data?.promptFeedback?.blockReason) {
+    return null;
+  }
   const parts = candidate.content?.parts;
   return Array.isArray(parts) ? parts : null;
 }
 
 /**
  * Pull the text out of a Gemini response; empty when blocked or malformed.
- * @param {unknown} data a parsed Gemini reply
+ * @param {import('../shared/types.js').GeminiResponse|null|undefined} data a parsed Gemini reply
  * @returns {string}
  */
 export function extractText(data) {
-  const parts = candidateParts(/** @type {import('../shared/types.js').GeminiResponse|null} */ (data));
+  const parts = candidateParts(data);
   return parts ? parts.map(textOf).join('') : '';
 }

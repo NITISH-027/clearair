@@ -22,7 +22,9 @@ async function request(url, init = {}) {
   } catch {
     /* handled below */
   }
-  if (!response.ok) throw new Error(data?.message ?? 'Something went wrong. Please try again.');
+  if (!response.ok) {
+    throw new Error(data?.message ?? 'Something went wrong. Please try again.');
+  }
   return data;
 }
 

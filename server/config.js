@@ -80,12 +80,14 @@ export const MIME_TYPES = new Map([
   ['.txt', 'text/plain; charset=utf-8'],
 ]);
 
-/** Extra headers by error status. */
-export const ERROR_HEADERS = new Map([
-  [429, { 'Retry-After': RETRY_AFTER_SECONDS }],
-  [405, { Allow: 'GET, POST, OPTIONS' }],
-  [413, { Connection: 'close' }],
-]);
+/** Extra headers by error status. @type {Map<number, Record<string, string>>} */
+export const ERROR_HEADERS = new Map(
+  /** @type {Array<[number, Record<string, string>]>} */ ([
+    [429, { 'Retry-After': RETRY_AFTER_SECONDS }],
+    [405, { Allow: 'GET, POST, OPTIONS' }],
+    [413, { Connection: 'close' }],
+  ]),
+);
 
 export const JSON_CONTENT_TYPE = 'application/json; charset=utf-8';
 

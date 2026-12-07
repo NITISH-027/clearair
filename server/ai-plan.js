@@ -76,7 +76,9 @@ function requestBuilder({ system, user }, apiKey) {
  * @returns {boolean}
  */
 function isRetryable(err) {
-  if (err instanceof AiError) return err.code === 'invalid_output';
+  if (err instanceof AiError) {
+    return err.code === 'invalid_output';
+  }
   return err instanceof UpstreamError && err.kind !== 'timeout' && err.retryable;
 }
 
@@ -87,12 +89,18 @@ function isRetryable(err) {
  */
 async function requestPlan(settings, { model, init }) {
   const remaining = settings.deadline - Date.now();
-  if (remaining <= 0) throw new UpstreamError('timeout');
+  if (remaining <= 0) {
+    throw new UpstreamError('timeout');
+  }
   const url = `${GEMINI_BASE}/${model}:generateContent`;
-  const data = await fetchJson(settings.fetchImpl, url, { init, timeoutMs: Math.min(settings.timeoutMs, remaining) });
+  const data = /** @type {import('../shared/types.js').GeminiResponse|null} */ (
+    await fetchJson(settings.fetchImpl, url, { init, timeoutMs: Math.min(settings.timeoutMs, remaining) })
+  );
   const checked = validateAiPlan(parseModelJson(extractText(data)));
-  if (!checked.ok) throw new AiError('invalid_output');
-  return /** @type {{summary: string, steps: import('../shared/types.js').AiStep[]}} */ (checked.value);
+  if (!checked.ok) {
+    throw new AiError('invalid_output');
+  }
+  return checked.value;
 }
 
 /**
@@ -129,7 +137,9 @@ async function callModel(settings, model) {
   try {
     return await callMode(settings, { model, useSchema: true });
   } catch (err) {
-    if (!schemaRefused(err)) throw err;
+    if (!schemaRefused(err)) {
+      throw err;
+    }
     return callMode(settings, { model, useSchema: false });
   }
 }
@@ -139,8 +149,12 @@ async function callModel(settings, model) {
  * @returns {boolean} true when the next model in the chain is worth trying
  */
 function shouldTryNextModel(err) {
-  if (!(err instanceof UpstreamError)) return false;
-  if (err.kind === 'timeout') return true; // a hung model: move on instead of waiting again
+  if (!(err instanceof UpstreamError)) {
+    return false;
+  }
+  if (err.kind === 'timeout') {
+    return true; // a hung model: move on instead of waiting again
+  }
   return err.kind === 'status' && (MODEL_RETRY_STATUSES.includes(err.status) || err.status >= SERVER_ERROR_MIN_STATUS);
 }
 
@@ -150,8 +164,12 @@ function shouldTryNextModel(err) {
  * @returns {AiError}
  */
 function toAiError(err) {
-  if (err instanceof AiError) return err;
-  if (!(err instanceof UpstreamError)) return new AiError('api_error', 'unexpected error');
+  if (err instanceof AiError) {
+    return err;
+  }
+  if (!(err instanceof UpstreamError)) {
+    return new AiError('api_error', 'unexpected error');
+  }
   const reason = err.detail ? `: ${err.detail}` : '';
   const detail = err.kind === 'status' ? `HTTP ${err.status}${reason}` : err.kind;
   return new AiError(err.kind === 'timeout' ? 'timeout' : 'api_error', detail);
@@ -164,7 +182,9 @@ function toAiError(err) {
 function resolveSettings(options) {
   const { fetchImpl, env, facts, notes, sleep, random } = options;
   const primary = env.GEMINI_MODEL || DEFAULT_MODEL;
-  if (!MODEL_NAME.test(primary) || primary.includes('..')) throw new AiError('api_error', 'invalid model name');
+  if (!MODEL_NAME.test(primary) || primary.includes('..')) {
+    throw new AiError('api_error', 'invalid model name');
+  }
   const apiKey = (env.GEMINI_API_KEY ?? '').trim();
   const settings = {
     fetchImpl,
@@ -185,13 +205,16 @@ function resolveSettings(options) {
  */
 export async function generateAiPlan(options) {
   const { settings, models } = resolveSettings(options);
-  let lastError;
+  /** @type {unknown} */
+  let lastError = null;
   for (const model of models) {
     try {
       return await callModel(settings, model);
     } catch (err) {
       lastError = err;
-      if (!shouldTryNextModel(err)) break;
+      if (!shouldTryNextModel(err)) {
+        break;
+      }
     }
   }
   throw toAiError(lastError);

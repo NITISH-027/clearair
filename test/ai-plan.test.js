@@ -31,8 +31,8 @@ const noSleep = async () => {};
 test('parseModelJson accepts clean JSON, fences, surrounding prose and trailing commas', () => {
   const text = JSON.stringify(goodAiPlan);
   assert.deepEqual(parseModelJson(text), goodAiPlan);
-  assert.deepEqual(parseModelJson('```json\n' + text + '\n```'), goodAiPlan);
-  assert.deepEqual(parseModelJson('Sure! Here is the plan:\n' + text + '\nHope it helps.'), goodAiPlan);
+  assert.deepEqual(parseModelJson(`\`\`\`json\n${text}\n\`\`\``), goodAiPlan);
+  assert.deepEqual(parseModelJson(`Sure! Here is the plan:\n${text}\nHope it helps.`), goodAiPlan);
   assert.deepEqual(parseModelJson('{"a": [1, 2,], "b": 3,}'), { a: [1, 2], b: 3 });
 });
 
@@ -165,7 +165,7 @@ test('generateAiPlan recovers from malformed JSON on a later attempt', async () 
   const f = fakeFetch([
     [
       'generateContent',
-      [geminiReply('this is not json'), geminiReply('{"summary": "x"}'), geminiReply('```json\n' + JSON.stringify(goodAiPlan) + '\n```')],
+      [geminiReply('this is not json'), geminiReply('{"summary": "x"}'), geminiReply(`\`\`\`json\n${JSON.stringify(goodAiPlan)}\n\`\`\``)],
     ],
   ]);
   const result = await generateAiPlan({ fetchImpl: f, env, facts, notes: '', attempts: 3, sleep: noSleep });
@@ -266,7 +266,9 @@ test('a 404 on the chosen model tries the fallback models in order', async () =>
   const tried = [];
   const fetchImpl = async (url) => {
     tried.push(url.match(/models\/([^:]+):/)[1]);
-    if (tried.length < 3) return { ok: false, status: 404, json: async () => ({ error: { message: 'gone' } }) };
+    if (tried.length < 3) {
+      return { ok: false, status: 404, json: async () => ({ error: { message: 'gone' } }) };
+    }
     return geminiReply();
   };
   const result = await generateAiPlan({ fetchImpl, env: { GEMINI_API_KEY: 'k' }, facts: {}, notes: '', sleep: async () => {} });
@@ -302,7 +304,9 @@ test('a hung model times out once and the next model answers', async () => {
   const tried = [];
   const fetchImpl = async (url) => {
     tried.push(url.match(/models\/([^:]+):/)[1]);
-    if (tried.length === 1) throw timeoutError();
+    if (tried.length === 1) {
+      throw timeoutError();
+    }
     return geminiReply();
   };
   const result = await generateAiPlan({ fetchImpl, env, facts, notes: '', sleep: noSleep });

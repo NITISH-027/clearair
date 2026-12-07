@@ -32,7 +32,12 @@ test('clean air gives a light plan with no protective steps', () => {
 
 test('very unhealthy air adds mask, window, purifier and indoor workout steps', () => {
   const ids = itemIds(buildPlan(profile(), { aqi: 220, pm25: 140 }));
-  for (const id of ['wear-mask', 'close-windows', 'get-purifier', 'exercise-indoors']) assert.ok(ids.includes(id), id);
+  for (const id of ['wear-mask', 'close-windows', 'get-purifier', 'exercise-indoors']) {
+    assert.ok(ids.includes(id), id);
+  }
+  const withPurifier = itemIds(buildPlan(profile({ home: { purifier: true, purifierCadr: 250 } }), { aqi: 220, pm25: 140 }));
+  assert.ok(withPurifier.includes('use-purifier'));
+  assert.ok(!withPurifier.includes('get-purifier'));
 });
 
 test('a sensitive household is treated one level stricter at Moderate', () => {

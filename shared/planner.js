@@ -44,12 +44,18 @@ function daytimePoints(hourly) {
 function lowestPair(points) {
   /** @type {{startTime: string, pm25: number}|null} */
   let best = null;
-  points.slice(0, -1).forEach((a, i) => {
-    const b = /** @type {{time: string, pm25: number}} */ (points.at(i + 1));
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points.at(i);
+    const b = points.at(i + 1);
+    if (!a || !b) {
+      continue;
+    }
     const gap = (new Date(`${b.time}:00Z`).getTime() - new Date(`${a.time}:00Z`).getTime()) / MS_PER_HOUR;
     const avg = (a.pm25 + b.pm25) / 2;
-    if (gap === 1 && (best === null || avg < best.pm25)) best = { startTime: a.time, pm25: avg };
-  });
+    if (gap === 1 && (best === null || avg < best.pm25)) {
+      best = { startTime: a.time, pm25: avg };
+    }
+  }
   return best;
 }
 
@@ -59,9 +65,13 @@ function lowestPair(points) {
  * @returns {BestWindow|null}
  */
 export function findBestWindow(hourly) {
-  if (!Array.isArray(hourly)) return null;
+  if (!Array.isArray(hourly)) {
+    return null;
+  }
   const best = lowestPair(daytimePoints(hourly));
-  if (!best) return null;
+  if (!best) {
+    return null;
+  }
   const endHour = Number(best.startTime.slice(HOUR_SLICE.start, HOUR_SLICE.end)) + BEST_WINDOW.lengthHours;
   const end = `${best.startTime.slice(0, HOUR_SLICE.start)}${String(endHour).padStart(2, '0')}:00`;
   return { startTime: best.startTime, label: `${hourLabel(best.startTime)} to ${hourLabel(end)}`, pm25: round1(best.pm25) };
@@ -92,7 +102,9 @@ function effectiveLevel(category, profile) {
  */
 function representativePm25(air) {
   const fallback = air.pm25 ?? aqiToPm25(air.aqi);
-  if (air.source === 'manual' || !Array.isArray(air.hourly)) return fallback;
+  if (air.source === 'manual' || !Array.isArray(air.hourly)) {
+    return fallback;
+  }
   const vals = air.hourly.map((p) => p.pm25).filter(Number.isFinite);
   return vals.length === 0 ? fallback : vals.reduce((s, v) => s + v, 0) / vals.length;
 }
@@ -107,9 +119,10 @@ export const ACTION_CATALOG = Object.freeze(
  * @returns {string}
  */
 function summaryFor(category, { level, bestWindow, sensitive }) {
+  const headline = LEVEL_SUMMARIES.at(level) ?? LEVEL_SUMMARIES[0] ?? '';
   const extra = sensitive && category.index === LEVEL.MODERATE ? SENSITIVE_NOTE : '';
   const window = bestWindow && level >= LEVEL.SENSITIVE ? ` Cleanest window today: ${bestWindow.label}.` : '';
-  return `${LEVEL_SUMMARIES.at(level)}${extra}${window}`;
+  return `${headline}${extra}${window}`;
 }
 
 /**
@@ -117,15 +130,20 @@ function summaryFor(category, { level, bestWindow, sensitive }) {
  * @param {import('./actions.js').ActionDef} def
  * @param {import('./types.js').PlanContext} ctx
  * @param {number} baseDose ug/day with no actions
+ * @returns {PlanItem}
  */
 function itemFor(def, ctx, baseDose) {
   /** @type {PlanItem} */
   const item = { id: def.id, section: def.section, title: def.title, action: def.action(ctx), why: def.why };
-  if (def.note) item.note = def.note;
+  if (def.note) {
+    item.note = def.note;
+  }
   if (def.flag) {
     // Do not stack alternatives: an indoor workout replaces a window shift.
     const pct = percentReduction(baseDose, exposureDetail(ctx, { [def.flag]: true }).dose);
-    if (pct >= 1) item.impactPercent = pct;
+    if (pct >= 1) {
+      item.impactPercent = pct;
+    }
   }
   return item;
 }

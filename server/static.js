@@ -45,7 +45,9 @@ function addDirectory(files, { dir, prefix }) {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- our own folders, not request input
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     const type = entry.isFile() ? MIME_TYPES.get(path.extname(entry.name)) : undefined;
-    if (!type) continue;
+    if (!type) {
+      continue;
+    }
     const full = path.join(entry.parentPath, entry.name);
     const url = prefix + path.relative(dir, full).split(path.sep).join('/');
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- path comes from readdir of our own folders
@@ -79,7 +81,9 @@ export function findStaticFile(files, pathname) {
     throw new ValidationError('bad_path', 'Bad path.');
   }
   const file = files.get(key);
-  if (!file) throw new NotFoundError();
+  if (!file) {
+    throw new NotFoundError();
+  }
   return file;
 }
 

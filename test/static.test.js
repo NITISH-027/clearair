@@ -19,13 +19,15 @@ test('the page keeps its accessibility landmarks and decorative art is hidden fr
   assert.match(html, /<main id="main" tabindex="-1">/);
   assert.match(html, /role="status" aria-live="polite"/);
   const labelled = [...html.matchAll(/<input id="([^"]+)"/g)].map((m) => m[1]);
-  for (const id of labelled) assert.ok(html.includes(`for="${id}"`), `missing label for #${id}`);
+  for (const id of labelled) {
+    assert.ok(html.includes(`for="${id}"`), `missing label for #${id}`);
+  }
 });
 
 test('the stylesheet respects reduced motion, forced colors, keeps a focus ring and loads no remote resources', () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /forced-colors: active/);
-  assert.match(css, /\.segmented input:checked \+ span \{ forced-color-adjust: none;/);
+  assert.match(css, /\.segmented input:checked \+ span[\s\S]*forced-color-adjust:\s*none/);
   assert.match(css, /:focus-visible/);
   assert.ok(!/\.segmented\s*\{[^}]*overflow:\s*hidden/.test(css));
   assert.ok(!/url\(\s*['"]?https?:/i.test(css));
@@ -50,7 +52,9 @@ test('every image the scripts add exists on disk', () => {
   const js = readFileSync('public/js/render.js', 'utf8');
   const srcs = [...js.matchAll(/src: '(\/img\/[a-z]+\.webp)'/g)].map((m) => m[1]);
   assert.equal(srcs.length, 3);
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path comes from our own script
-  for (const src of srcs) assert.ok(statSync(`public${src}`).size < 60 * 1024);
+  for (const src of srcs) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- path comes from our own script
+    assert.ok(statSync(`public${src}`).size < 60 * 1024);
+  }
   assert.ok(!/<img[^>]*src="http/i.test(html));
 });

@@ -11,7 +11,12 @@ import { LOG_LEVELS } from './config.js';
  * @param {string} name
  * @returns {number} numeric severity; unknown names count as info
  */
-const rank = (name) => LOG_LEVELS.get(name) ?? /** @type {number} */ (LOG_LEVELS.get('info'));
+const DEFAULT_RANK = 20;
+/**
+ * @param {string} name
+ * @returns {number} numeric severity; unknown names count as info
+ */
+const rank = (name) => LOG_LEVELS.get(name) ?? LOG_LEVELS.get('info') ?? DEFAULT_RANK;
 
 /**
  * Write one line to stdout (info and below) or stderr (warn and above).
@@ -34,7 +39,9 @@ export function createLogger({ write = defaultWrite, level = () => process.env.L
     (name) =>
     /** @param {string} event @param {Record<string, unknown>} [fields] */
     (event, fields = {}) => {
-      if (rank(name) < rank(level())) return;
+      if (rank(name) < rank(level())) {
+        return;
+      }
       write(name, JSON.stringify({ time: new Date().toISOString(), level: name, event, ...fields }));
     };
   return { debug: emit('debug'), info: emit('info'), warn: emit('warn'), error: emit('error') };

@@ -26,9 +26,13 @@ export function isPlainObject(value) {
  */
 export function hourLabel(iso) {
   const raw = String(iso).slice(HOUR_SLICE.start, HOUR_SLICE.end);
-  if (!/^\d{2}$/.test(raw)) return '';
+  if (!/^\d{2}$/.test(raw)) {
+    return '';
+  }
   const hour = Number(raw);
-  if (hour >= HOURS_PER_DAY) return '';
+  if (hour >= HOURS_PER_DAY) {
+    return '';
+  }
   const h12 = hour % NOON_HOUR === 0 ? NOON_HOUR : hour % NOON_HOUR;
   return `${h12} ${hour < NOON_HOUR ? 'AM' : 'PM'}`;
 }

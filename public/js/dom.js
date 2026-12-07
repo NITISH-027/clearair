@@ -9,11 +9,17 @@
 export function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
-    if (key === 'text') node.textContent = value;
-    else if (key === 'class') node.className = value;
-    else node.setAttribute(key, value);
+    if (key === 'text') {
+      node.textContent = value;
+    } else if (key === 'class') {
+      node.className = value;
+    } else {
+      node.setAttribute(key, value);
+    }
   }
-  for (const child of children) node.append(child);
+  for (const child of children) {
+    node.append(child);
+  }
   return node;
 }
 
@@ -31,6 +37,8 @@ export function clear(node) {
  */
 export function byId(id, root = document) {
   const node = root.getElementById(id);
-  if (!node) throw new Error(`Missing element #${id}`);
+  if (!node) {
+    throw new Error(`Missing element #${id}`);
+  }
   return /** @type {T} */ (node);
 }

@@ -34,13 +34,17 @@ export class FakeNode {
   }
   append(...children) {
     for (const child of children) {
-      if (child instanceof FakeNode) child.parentNode = this;
+      if (child instanceof FakeNode) {
+        child.parentNode = this;
+      }
       this.kids.push(child);
     }
   }
   closest(tag) {
     for (let cur = this; cur; cur = cur.parentNode) {
-      if (cur.tag === tag) return cur;
+      if (cur.tag === tag) {
+        return cur;
+      }
     }
     return null;
   }
@@ -77,13 +81,17 @@ export class FakeDocument {
 
 /** All text under a node, in order. */
 export function textOf(node) {
-  if (typeof node === 'string') return node;
+  if (typeof node === 'string') {
+    return node;
+  }
   return [node.textContent, ...node.kids.map(textOf)].filter(Boolean).join(' ');
 }
 
 /** Every descendant (and the node itself) that matches. */
 export function findAll(node, test) {
-  if (typeof node === 'string') return [];
+  if (typeof node === 'string') {
+    return [];
+  }
   return [...(test(node) ? [node] : []), ...node.kids.flatMap((kid) => findAll(kid, test))];
 }
 

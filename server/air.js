@@ -26,22 +26,43 @@ import { fetchJsonWithRetry } from './upstream.js';
 /** @typedef {import('../shared/types.js').Place} Place */
 
 /**
+ * @param {{time: unknown, pm25: unknown, usAqi: unknown}} raw
+ * @param {string} currentTime
+ * @returns {{time: string, pm25: number, aqi: number}|null}
+ */
+function hourlyPoint({ time, pm25, usAqi }, currentTime) {
+  if (typeof time !== 'string' || time < currentTime) {
+    return null;
+  }
+  if (typeof pm25 !== 'number' || !Number.isFinite(pm25)) {
+    return null;
+  }
+  if (typeof usAqi !== 'number' || !Number.isFinite(usAqi)) {
+    return null;
+  }
+  return { time, pm25, aqi: usAqi };
+}
+
+/**
  * Reduce an Open-Meteo hourly block to the next 24 valid points from `currentTime`.
  * @param {{time?: string[], pm2_5?: number[], us_aqi?: number[]}|undefined} hourly
  * @param {string} currentTime
  * @returns {Array<{time: string, pm25: number, aqi: number}>}
  */
 export function pickHourly(hourly, currentTime) {
-  const times = hourly?.time;
-  const pm = hourly?.pm2_5;
-  const aqi = hourly?.us_aqi;
-  if (!Array.isArray(times) || !Array.isArray(pm) || !Array.isArray(aqi)) return [];
-  return /** @type {Array<{time: string, pm25: number, aqi: number}>} */ (
-    times
-      .map((time, i) => ({ time, pm25: pm.at(i), aqi: aqi.at(i) }))
-      .filter((p) => typeof p.time === 'string' && p.time >= currentTime && Number.isFinite(p.pm25) && Number.isFinite(p.aqi))
-      .slice(0, AIR_HOURLY_POINTS)
-  ); // values are finite numbers after the filter above
+  const { time: times, pm2_5: pm, us_aqi: aqi } = hourly ?? {};
+  if (!Array.isArray(times) || !Array.isArray(pm) || !Array.isArray(aqi)) {
+    return [];
+  }
+  /** @type {Array<{time: string, pm25: number, aqi: number}>} */
+  const points = [];
+  for (let i = 0; i < times.length && points.length < AIR_HOURLY_POINTS; i += 1) {
+    const point = hourlyPoint({ time: times.at(i), pm25: pm.at(i), usAqi: aqi.at(i) }, currentTime);
+    if (point) {
+      points.push(point);
+    }
+  }
+  return points;
 }
 
 /**
@@ -103,17 +124,19 @@ async function geocodeCity(deps, city) {
 
 /**
  * @param {AirDeps} deps
- * @param {{city?: string, lat?: number, lon?: number}} location
+ * @param {{city: string} | {lat: number, lon: number}} location
  * @returns {Promise<Place>}
  */
 function resolvePlace(deps, location) {
-  if (location.city) return geocodeCity(deps, location.city);
+  if ('city' in location) {
+    return geocodeCity(deps, location.city);
+  }
   return Promise.resolve({
     name: COORDS_PLACE_NAME,
     region: '',
     country: '',
-    lat: /** @type {number} */ (location.lat),
-    lon: /** @type {number} */ (location.lon),
+    lat: location.lat,
+    lon: location.lon,
   });
 }
 
@@ -121,7 +144,7 @@ function resolvePlace(deps, location) {
  * @param {Partial<import('../shared/types.js').CurrentReading>|undefined} cur the `current` block of an Open-Meteo response
  * @returns {cur is import('../shared/types.js').CurrentReading}
  */
-const hasReading = (cur) => !!cur && Number.isFinite(cur.us_aqi) && Number.isFinite(cur.pm2_5) && typeof cur.time === 'string';
+const hasReading = (cur) => Boolean(cur) && Number.isFinite(cur?.us_aqi) && Number.isFinite(cur?.pm2_5) && typeof cur?.time === 'string';
 
 /**
  * @param {Place} place
@@ -141,7 +164,7 @@ function airUrl(place) {
 
 /**
  * @param {AirDeps} deps
- * @param {{city?: string, lat?: number, lon?: number}} location
+ * @param {{city: string} | {lat: number, lon: number}} location
  */
 async function fetchLiveAir(deps, location) {
   const place = await resolvePlace(deps, location);
@@ -150,38 +173,43 @@ async function fetchLiveAir(deps, location) {
       await getUpstream(deps, airUrl(place), 'The air quality service did not respond.')
     );
   const cur = data?.current;
-  if (!hasReading(cur)) throw new UpstreamApiError('no_reading', 'No current air quality reading for that place.');
+  if (!hasReading(cur)) {
+    throw new UpstreamApiError('no_reading', 'No current air quality reading for that place.');
+  }
+  const pm10 = typeof cur.pm10 === 'number' && Number.isFinite(cur.pm10) ? cur.pm10 : null;
   return {
     place,
     current: {
       aqi: Math.round(cur.us_aqi),
       pm25: cur.pm2_5,
-      pm10: Number.isFinite(cur.pm10) ? /** @type {number} */ (cur.pm10) : null,
+      pm10,
       time: cur.time,
     },
-    hourly: pickHourly(/** @type {NonNullable<typeof data>} */ (data).hourly, cur.time),
+    hourly: pickHourly(data?.hourly, cur.time),
     source: 'live',
     dataSource: AIR_SOURCE,
   };
 }
 
 /**
- * @param {{city?: string, lat?: number, lon?: number}} location
+ * @param {{city: string} | {lat: number, lon: number}} location
  * @returns {string}
  */
 function cacheKey(location) {
-  if (location.city) return `c:${location.city.toLowerCase()}`;
-  return `p:${/** @type {number} */ (location.lat).toFixed(2)},${/** @type {number} */ (location.lon).toFixed(2)}`;
+  if ('city' in location) {
+    return `c:${location.city.toLowerCase()}`;
+  }
+  return `p:${location.lat.toFixed(2)},${location.lon.toFixed(2)}`;
 }
 
 /**
  * Load air quality for a validated location: { aqi } (manual), { city } or { lat, lon }.
  * Live results are cached; manual readings are computed directly.
  * @param {AirDeps} deps
- * @param {{aqi?: number, city?: string, lat?: number, lon?: number}} location
+ * @param {import('../shared/types.js').LocationInput} location
  */
 export function loadAir(deps, location) {
-  if (location.aqi !== undefined) {
+  if ('aqi' in location) {
     return Promise.resolve({
       place: null,
       current: { aqi: location.aqi, pm25: aqiToPm25(location.aqi), pm10: null, time: null },

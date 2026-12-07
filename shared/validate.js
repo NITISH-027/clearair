@@ -8,7 +8,7 @@ import { isPlainObject } from './util.js';
 
 /**
  * @template T
- * @typedef {{ok: boolean, value?: T, error?: string}} Checked
+ * @typedef {{ok: true, value: T} | {ok: false, error: string}} Checked
  */
 /** @typedef {{min: number, max: number}} Range */
 
@@ -25,8 +25,12 @@ function toBool(value) {
  * @returns {number} NaN when the value is not numeric
  */
 function toNumber(value) {
-  if (typeof value === 'number') return value;
-  if (typeof value === 'string' && value.trim() !== '') return Number(value);
+  if (typeof value === 'number') {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    return Number(value);
+  }
   return NaN;
 }
 
@@ -43,9 +47,13 @@ const inRange = (value, range) => Number.isFinite(value) && value >= range.min &
  * @returns {Checked<string>}
  */
 export function validateCity(input) {
-  if (typeof input !== 'string') return { ok: false, error: 'City must be text.' };
+  if (typeof input !== 'string') {
+    return { ok: false, error: 'City must be text.' };
+  }
   const value = input.trim().replace(/\s+/g, ' ');
-  if (!value) return { ok: false, error: 'Enter a city or area name.' };
+  if (!value) {
+    return { ok: false, error: 'Enter a city or area name.' };
+  }
   if (!CITY_PATTERN.test(value)) {
     return { ok: false, error: "City can only contain letters, numbers, spaces and . , ' ( ) -" };
   }
@@ -61,8 +69,12 @@ export function validateCity(input) {
 export function validateCoordinates(lat, lon) {
   const la = toNumber(lat);
   const lo = toNumber(lon);
-  if (!inRange(la, LIMITS.lat)) return { ok: false, error: 'Latitude must be between -90 and 90.' };
-  if (!inRange(lo, LIMITS.lon)) return { ok: false, error: 'Longitude must be between -180 and 180.' };
+  if (!inRange(la, LIMITS.lat)) {
+    return { ok: false, error: 'Latitude must be between -90 and 90.' };
+  }
+  if (!inRange(lo, LIMITS.lon)) {
+    return { ok: false, error: 'Longitude must be between -180 and 180.' };
+  }
   return { ok: true, value: { lat: la, lon: lo } };
 }
 
@@ -74,7 +86,9 @@ export function validateCoordinates(lat, lon) {
  */
 function boundedNumber({ raw, range, fallback, message }, errors) {
   const value = raw === undefined ? fallback : toNumber(raw);
-  if (inRange(value, range)) return value;
+  if (inRange(value, range)) {
+    return value;
+  }
   errors.push(message);
   return fallback;
 }
@@ -101,7 +115,9 @@ function enumValue({ raw, fallback, allowed, message }, errors) {
  * @returns {number}
  */
 function readCadr(home, errors) {
-  if (!toBool(home.purifier)) return 0;
+  if (!toBool(home.purifier)) {
+    return 0;
+  }
   const raw = home.purifierCadr === '' ? undefined : home.purifierCadr;
   const message = 'Purifier CADR must be between 20 and 1000 m3/h.';
   return boundedNumber({ raw, range: LIMITS.cadr, fallback: HOME.defaultCadr, message }, errors);
@@ -156,10 +172,12 @@ const readHousehold = (household) => ({
 /**
  * Validate a household profile. `value` only contains known keys with normalised types.
  * @param {unknown} input
- * @returns {{ok: boolean, value?: import('./types.js').Profile, errors: string[]}}
+ * @returns {import('./types.js').ProfileCheck}
  */
 export function validateProfile(input) {
-  if (!isPlainObject(input)) return { ok: false, errors: ['Profile must be an object.'] };
+  if (!isPlainObject(input)) {
+    return { ok: false, errors: ['Profile must be an object.'] };
+  }
   /** @type {string[]} */
   const errors = [];
   const exercise = sectionOf(input.exercise);
@@ -170,7 +188,11 @@ export function validateProfile(input) {
     exercise: { outdoorHours: boundedNumber({ raw: exercise.outdoorHours, range: LIMITS.exerciseHours, fallback: 0, message }, errors) },
     home: readHome(sectionOf(input.home), errors),
   };
-  return { ok: errors.length === 0, value, errors };
+  const [firstError, ...restErrors] = errors;
+  if (firstError !== undefined) {
+    return { ok: false, errors: [firstError, ...restErrors] };
+  }
+  return { ok: true, value };
 }
 
 /**
@@ -180,6 +202,8 @@ export function validateProfile(input) {
  */
 export function validateAqi(input) {
   const aqi = toNumber(input);
-  if (!inRange(aqi, LIMITS.aqi)) return { ok: false, error: 'AQI must be between 0 and 500.' };
+  if (!inRange(aqi, LIMITS.aqi)) {
+    return { ok: false, error: 'AQI must be between 0 and 500.' };
+  }
   return { ok: true, value: Math.round(aqi) };
 }

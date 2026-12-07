@@ -45,13 +45,16 @@ function withDefaults({ attempts = RETRY_ATTEMPTS, isRetryable = () => true, sle
  */
 export async function withRetry(fn, options = {}) {
   const { attempts, isRetryable, sleep, delayOptions } = withDefaults(options);
-  let lastError;
+  /** @type {unknown} */
+  let lastError = null;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       return await fn(attempt);
     } catch (err) {
       lastError = err;
-      if (attempt === attempts - 1 || !isRetryable(err)) break;
+      if (attempt === attempts - 1 || !isRetryable(err)) {
+        break;
+      }
       await sleep(backoffDelay(attempt, delayOptions));
     }
   }

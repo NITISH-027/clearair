@@ -38,4 +38,7 @@
 /** @typedef {{name?: unknown, admin1?: unknown, country?: unknown, latitude: number, longitude: number}} GeocodeHit */
 /** @typedef {{us_aqi: number, pm2_5: number, pm10?: number, time: string}} CurrentReading the `current` block of an Open-Meteo reply */
 
+/** @typedef {{aqi: number} | {city: string} | {lat: number, lon: number}} LocationInput */
+/** @typedef {{ok: true, value: Profile} | {ok: false, errors: [string, ...string[]]}} ProfileCheck */
+
 export {};

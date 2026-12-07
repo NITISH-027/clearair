@@ -18,7 +18,9 @@ export class RateLimiter {
   /** Drop the oldest keys until the map fits, so active limits on newer keys survive. */
   evictOldest() {
     for (const key of this.hits.keys()) {
-      if (this.hits.size <= this.maxKeys) return;
+      if (this.hits.size < this.maxKeys) {
+        return;
+      }
       this.hits.delete(key);
     }
   }
@@ -31,16 +33,20 @@ export class RateLimiter {
    * @returns {boolean}
    */
   allow(key, limit, now = Date.now()) {
-    if (this.hits.size > this.maxKeys) {
-      for (const [k, v] of this.hits) if (v.reset <= now) this.hits.delete(k);
+    const entry = this.hits.get(key);
+    if (entry && entry.reset > now) {
+      entry.count += 1;
+      return entry.count <= limit;
+    }
+    if (!entry && this.hits.size >= this.maxKeys) {
+      for (const [k, v] of this.hits) {
+        if (v.reset <= now) {
+          this.hits.delete(k);
+        }
+      }
       this.evictOldest();
     }
-    const entry = this.hits.get(key);
-    if (!entry || entry.reset <= now) {
-      this.hits.set(key, { count: 1, reset: now + this.windowMs });
-      return true;
-    }
-    entry.count += 1;
-    return entry.count <= limit;
+    this.hits.set(key, { count: 1, reset: now + this.windowMs });
+    return true;
   }
 }
